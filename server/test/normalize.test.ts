@@ -89,6 +89,35 @@ describe("normalizeRecord", () => {
   });
 });
 
+describe("real data.gov.in response (resource 9ef84268, fetched 2026-12-02)", () => {
+  // Copied verbatim from the API with filters[state.keyword]=Madhya Pradesh.
+  const records = [
+    { state: "Madhya Pradesh", district: "Mandla", market: "Krishi Upaj Mandi Samiti Bichhiya", commodity: "Paddy(Common)", variety: "Common", grade: "FAQ", arrival_date: "01/12/2026", min_price: 2135, max_price: 2151, modal_price: 2145 },
+    { state: "Madhya Pradesh", district: "Mandsaur", market: "Sitamau APMC", commodity: "Wheat", variety: "Lokwan", grade: "FAQ", arrival_date: "01/12/2026", min_price: 2841, max_price: 2902, modal_price: 2902 },
+    { state: "Madhya Pradesh", district: "Mandsaur", market: "Sitamau APMC", commodity: "Soyabean", variety: "Soyabeen", grade: "FAQ", arrival_date: "01/12/2026", min_price: 7000, max_price: 7051, modal_price: 7000 },
+    { state: "Madhya Pradesh", district: "Rajgarh", market: "Sarangpur APMC", commodity: "Soyabean", variety: "Yellow", grade: "FAQ", arrival_date: "01/12/2026", min_price: 3550, max_price: 7400, modal_price: 7271 },
+    { state: "Madhya Pradesh", district: "Balaghat", market: "Balaghat APMC", commodity: "Paddy(Common)", variety: "Common", grade: "FAQ", arrival_date: "01/12/2026", min_price: 1800, max_price: 2003, modal_price: 2003 },
+  ];
+
+  it("normalises every record without skipping any", () => {
+    const { rows, skippedCount } = normalizeRecords(records);
+    expect(skippedCount).toBe(0);
+    expect(rows).toHaveLength(5);
+    expect(rows[1]).toEqual({
+      arrivalDate: "2026-12-01",
+      state: "Madhya Pradesh",
+      district: "Mandsaur",
+      market: "Sitamau APMC",
+      commodity: "Wheat",
+      variety: "Lokwan",
+      grade: "FAQ",
+      minPrice: 2841,
+      maxPrice: 2902,
+      modalPrice: 2902,
+    });
+  });
+});
+
 describe("normalizeRecords", () => {
   it("drops invalid records and keeps the last duplicate", () => {
     const { rows, skippedCount, skipped } = normalizeRecords([
