@@ -76,7 +76,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   ingest({
     pool,
     states: config.INGEST_STATES,
-    fetchRecords: (state) => fetchAgmarknetRecords({ apiKey, state }),
+    fetchRecords: (state) => fetchAgmarknetRecords({ apiKey, state, pauseMs: 200 }),
   })
     .catch((error) => {
       console.error("ingestion failed:", error);
