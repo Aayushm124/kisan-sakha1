@@ -26,11 +26,11 @@ A farmer advisory web app. Farmers check daily wholesale **mandi prices** from g
 | Frontend (`/`) | React 18, TypeScript (strict), Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts, React Hook Form + Zod |
 | API (`server/`) | Node.js 22, Express 5, TypeScript, `pg`, Zod validation, Helmet, CORS allow-list, rate limiting |
 | Data | PostgreSQL on Supabase, SQL migrations, Agmarknet data via the data.gov.in API |
-| Ops | GitHub Actions (CI + daily ingestion), Docker, Vitest + Supertest (unit and Postgres integration tests) |
+| Ops | GitHub Actions (CI + daily ingestion), Vercel Function proxy in Mumbai, Docker, Vitest + Supertest (unit and Postgres integration tests) |
 
 ## Mandi price pipeline
 
-1. **Ingest** (`server/src/ingest`): a scheduled GitHub Action runs every evening. It fetches the day's prices for the configured states from data.gov.in, page by page with retries and backoff.
+1. **Ingest** (`server/src/ingest`): a scheduled GitHub Action runs every evening. It fetches the day's prices for the configured states from data.gov.in, page by page with retries and backoff. data.gov.in refuses connections from servers outside India, so the requests go through `api/agmarknet.ts`, a small token-protected Vercel Function in Mumbai that only forwards to this one dataset.
 2. **Normalise**: it cleans names, parses `dd/mm/yyyy` dates and comma-formatted prices, fixes swapped min/max values, and drops invalid rows. It also handles both Agmarknet field-name formats.
 3. **Store**: it upserts in batches, in one transaction, keyed on date + mandi + commodity + variety + grade. That makes re-runs idempotent: an unchanged re-run writes 0 rows. Each run is logged in `ingestion_runs`.
 4. **Serve**: the Express API answers the frontend's questions in SQL. That includes each mandi's change against its previous report (a `LATERAL` join), daily averages for the trend chart, and this-week-vs-last-week stat cards.
@@ -82,7 +82,7 @@ CI runs lint, type-checks and the build for the frontend. For the API, it runs t
 
 - **Frontend:** Vercel. Set `VITE_SUPABASE_*` and `VITE_API_URL`.
 - **API:** any Docker host (Render, Railway, Fly.io) using `server/Dockerfile`. Set `DATABASE_URL`, `DATABASE_SSL=true` and `CORS_ORIGINS`. Migrations run on start-up.
-- **Daily ingestion:** add the repository secrets `DATABASE_URL` and `DATA_GOV_API_KEY`. The workflow `.github/workflows/ingest-mandi-prices.yml` runs at 19:15 IST, and you can also start it by hand from the Actions tab.
+- **Daily ingestion:** add the repository secrets `DATABASE_URL`, `DATA_GOV_API_KEY` and `AGMARKNET_PROXY_TOKEN`, and set the same `AGMARKNET_PROXY_TOKEN` in Vercel. The workflow `.github/workflows/ingest-mandi-prices.yml` runs at 19:15 IST, and you can also start it by hand from the Actions tab.
 
 ## Roadmap
 
