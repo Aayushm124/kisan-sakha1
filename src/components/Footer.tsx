@@ -33,7 +33,7 @@ export function Footer() {
                 <Leaf className="w-5 h-5 text-primary-foreground" />
               </div>
               <span className="font-display text-xl font-bold">
-                Farm<span className="text-secondary">Assist</span>
+                Kisan <span className="text-secondary">Sakha</span>
               </span>
             </a>
             <p className="text-primary-foreground/70 mb-6 max-w-sm">
@@ -109,7 +109,7 @@ export function Footer() {
         {/* Bottom Bar */}
         <div className="pt-8 border-t border-primary-foreground/10 flex flex-col sm:flex-row justify-between items-center gap-4">
           <p className="text-sm text-primary-foreground/50">
-            © 2026 FarmAssist. Made with ❤️ for Indian Farmers.
+            © 2026 Kisan Sakha. Made with ❤️ for Indian Farmers.
           </p>
           <div className="flex gap-6">
             <a href="#" className="text-sm text-primary-foreground/50 hover:text-primary-foreground transition-colors">

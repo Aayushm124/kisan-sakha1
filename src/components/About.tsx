@@ -44,7 +44,7 @@ export function About() {
               <span className="text-primary">Technology & Farming</span>
             </h2>
             <p className="text-lg text-muted-foreground mb-6">
-              FarmAssist was born from a simple observation: Indian farmers face preventable 
+              Kisan Sakha was born from a simple observation: Indian farmers face preventable 
               crop losses worth billions every year. We're here to change that with accessible, 
               AI-powered solutions that put technology in every farmer's hands.
             </p>

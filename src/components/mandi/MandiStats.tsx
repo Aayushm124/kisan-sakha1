@@ -1,78 +1,58 @@
 import { motion } from "framer-motion";
-import { TrendingUp, TrendingDown, Minus, IndianRupee } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useMandiSummary } from "@/hooks/useMandi";
+import { formatRupees, timeAgo } from "@/lib/format";
+import { TrendBadge } from "./TrendBadge";
 
-const stats = [
-  {
-    label: "Avg. Wheat Price",
-    value: "₹2,450",
-    change: "+5.2%",
-    trend: "up",
-    period: "vs last week",
-  },
-  {
-    label: "Avg. Rice Price",
-    value: "₹3,120",
-    change: "-2.1%",
-    trend: "down",
-    period: "vs last week",
-  },
-  {
-    label: "Avg. Cotton Price",
-    value: "₹6,850",
-    change: "+8.7%",
-    trend: "up",
-    period: "vs last week",
-  },
-  {
-    label: "Avg. Soybean Price",
-    value: "₹4,200",
-    change: "0%",
-    trend: "neutral",
-    period: "vs last week",
-  },
-];
+export function MandiStats({ district }: { district: string }) {
+  const { data, isLoading, isError } = useMandiSummary({ district });
 
-export function MandiStats() {
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-[116px] rounded-xl" />
+        ))}
+      </div>
+    );
+  }
+
+  if (isError || !data || data.cards.length === 0) {
+    return (
+      <div className="bg-card rounded-xl p-5 shadow-card border border-border text-sm text-muted-foreground text-center">
+        {isError ? "Price summary is unavailable right now." : "No prices have been collected yet."}
+      </div>
+    );
+  }
+
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-      {stats.map((stat, index) => (
-        <motion.div
-          key={stat.label}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: index * 0.1 }}
-          className="bg-card rounded-xl p-5 shadow-card border border-border"
-        >
-          <p className="text-sm text-muted-foreground mb-1">{stat.label}</p>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stat.value}</span>
-            <span className="text-xs text-muted-foreground">/quintal</span>
-          </div>
-          <div className="flex items-center gap-1 mt-2">
-            {stat.trend === "up" && (
-              <TrendingUp className="w-4 h-4 text-accent" />
-            )}
-            {stat.trend === "down" && (
-              <TrendingDown className="w-4 h-4 text-destructive" />
-            )}
-            {stat.trend === "neutral" && (
-              <Minus className="w-4 h-4 text-muted-foreground" />
-            )}
-            <span
-              className={`text-sm font-medium ${
-                stat.trend === "up"
-                  ? "text-accent"
-                  : stat.trend === "down"
-                  ? "text-destructive"
-                  : "text-muted-foreground"
-              }`}
-            >
-              {stat.change}
-            </span>
-            <span className="text-xs text-muted-foreground">{stat.period}</span>
-          </div>
-        </motion.div>
-      ))}
+    <div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {data.cards.map((card, index) => (
+          <motion.div
+            key={card.commodity}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: index * 0.1 }}
+            className="bg-card rounded-xl p-5 shadow-card border border-border"
+          >
+            <p className="text-sm text-muted-foreground mb-1">Avg. {card.commodity} Price</p>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-foreground">{formatRupees(card.avgModalPrice)}</span>
+              <span className="text-xs text-muted-foreground">/quintal</span>
+            </div>
+            <div className="flex items-center gap-1 mt-2 text-sm">
+              <TrendBadge changePct={card.changePct} />
+              <span className="text-xs text-muted-foreground">vs previous 7 days</span>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground mt-3 text-right">
+        {data.markets} {data.markets === 1 ? "mandi" : "mandis"} · {data.commodities}{" "}
+        {data.commodities === 1 ? "crop" : "crops"} reported
+        {data.lastUpdatedAt && ` · Updated ${timeAgo(data.lastUpdatedAt)}`}
+      </p>
     </div>
   );
 }
