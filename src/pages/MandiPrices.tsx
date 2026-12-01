@@ -7,20 +7,23 @@ import { PriceFilters } from "@/components/mandi/PriceFilters";
 import { PriceTable } from "@/components/mandi/PriceTable";
 import { PriceTrendChart } from "@/components/mandi/PriceTrendChart";
 import { MandiStats } from "@/components/mandi/MandiStats";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 export default function MandiPrices() {
   const [selectedDistrict, setSelectedDistrict] = useState("all");
   const [selectedCrop, setSelectedCrop] = useState("all");
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
 
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
       <MandiHero />
-      
+
       <section className="py-12 md:py-16">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <MandiStats />
-          
+          <MandiStats district={selectedDistrict} />
+
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -32,6 +35,8 @@ export default function MandiPrices() {
               setSelectedDistrict={setSelectedDistrict}
               selectedCrop={selectedCrop}
               setSelectedCrop={setSelectedCrop}
+              search={search}
+              setSearch={setSearch}
             />
           </motion.div>
 
@@ -42,18 +47,19 @@ export default function MandiPrices() {
               transition={{ duration: 0.5, delay: 0.3 }}
               className="lg:col-span-2"
             >
-              <PriceTable 
-                selectedDistrict={selectedDistrict} 
-                selectedCrop={selectedCrop} 
+              <PriceTable
+                selectedDistrict={selectedDistrict}
+                selectedCrop={selectedCrop}
+                search={debouncedSearch}
               />
             </motion.div>
-            
+
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.4 }}
             >
-              <PriceTrendChart selectedCrop={selectedCrop} />
+              <PriceTrendChart selectedDistrict={selectedDistrict} selectedCrop={selectedCrop} />
             </motion.div>
           </div>
         </div>

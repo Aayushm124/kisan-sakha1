@@ -34,7 +34,7 @@ export function CTA() {
                 Start Protecting Your Crops Today
               </h2>
               <p className="text-lg text-primary-foreground/80 mb-8">
-                Join thousands of farmers who are already using FarmAssist to reduce crop losses 
+                Join thousands of farmers who are already using Kisan Sakha to reduce crop losses 
                 and increase their income. Getting started takes less than 2 minutes.
               </p>
 
