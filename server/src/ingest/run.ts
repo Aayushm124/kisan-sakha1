@@ -72,11 +72,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(1);
   }
   const apiKey = config.DATA_GOV_API_KEY;
+  const proxy =
+    config.AGMARKNET_PROXY_URL && config.AGMARKNET_PROXY_TOKEN
+      ? { url: config.AGMARKNET_PROXY_URL, token: config.AGMARKNET_PROXY_TOKEN }
+      : undefined;
+  console.log(proxy ? `fetching via proxy ${new URL(proxy.url).host}` : "fetching from data.gov.in directly");
   const pool = createPool(config);
   ingest({
     pool,
     states: config.INGEST_STATES,
-    fetchRecords: (state) => fetchAgmarknetRecords({ apiKey, state, pauseMs: 200 }),
+    fetchRecords: (state) => fetchAgmarknetRecords({ apiKey, state, proxy, pauseMs: 200 }),
   })
     .catch((error) => {
       console.error("ingestion failed:", error);

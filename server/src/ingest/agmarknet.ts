@@ -6,7 +6,7 @@ import type { RawRecord } from "./normalize.js";
  * so history builds up by running the ingestion job every day.
  */
 export const AGMARKNET_RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070";
-const BASE_URL = "https://api.data.gov.in/resource";
+const DIRECT_URL = `https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}`;
 /** Records asked for per request. Personal keys get this many; the public sample key is capped at 10. */
 const PAGE_SIZE = 1000;
 /** Safety stop so a misbehaving API can never loop forever. */
@@ -21,6 +21,11 @@ interface ApiResponse {
 
 export interface FetchOptions {
   apiKey: string;
+  /**
+   * data.gov.in refuses servers outside India. When set, requests go through
+   * this proxy (api/agmarknet.ts, a Vercel Function in Mumbai) instead.
+   */
+  proxy?: { url: string; token: string };
   state?: string;
   fetchImpl?: typeof fetch;
   retries?: number;
@@ -38,7 +43,8 @@ async function fetchPage(url: URL, options: FetchOptions): Promise<ApiResponse> 
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const response = await fetchImpl(url, { signal: AbortSignal.timeout(30_000) });
+      const headers: Record<string, string> = options.proxy ? { "x-proxy-token": options.proxy.token } : {};
+      const response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(60_000) });
       if (response.status >= 500 || response.status === 429) {
         throw new Error(`data.gov.in responded ${response.status}`);
       }
@@ -68,7 +74,7 @@ export async function fetchAgmarknetRecords(options: FetchOptions): Promise<RawR
   const all: RawRecord[] = [];
 
   for (let request = 0; request < MAX_REQUESTS; request++) {
-    const url = new URL(`${BASE_URL}/${AGMARKNET_RESOURCE_ID}`);
+    const url = new URL(options.proxy?.url ?? DIRECT_URL);
     url.searchParams.set("api-key", options.apiKey);
     url.searchParams.set("format", "json");
     url.searchParams.set("limit", String(PAGE_SIZE));

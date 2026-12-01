@@ -24,6 +24,9 @@ const envSchema = z.object({
   DEFAULT_STATE: z.string().default("Madhya Pradesh"),
   /** data.gov.in API key, only needed by the ingestion job. */
   DATA_GOV_API_KEY: z.string().optional(),
+  /** Optional proxy in India for data.gov.in (see api/agmarknet.ts). Needs both values. */
+  AGMARKNET_PROXY_URL: z.string().url().optional(),
+  AGMARKNET_PROXY_TOKEN: z.string().min(16).optional(),
   /** States to ingest. Empty means every state. */
   INGEST_STATES: csv,
 });

@@ -6,7 +6,7 @@ const record = (i: number) => ({ state: "Madhya Pradesh", market: `M${i}` });
 /** Fake data.gov.in that holds `total` records and returns at most `cap` per request. */
 function fakeApi(total: number, cap: number, failFirst = 0) {
   let calls = 0;
-  const fetchImpl = vi.fn(async (input: string | URL | Request) => {
+  const fetchImpl = vi.fn(async (input: string | URL | Request, _init?: RequestInit) => {
     calls++;
     if (calls <= failFirst) return new Response("busy", { status: 503 });
     const url = new URL(String(input));
@@ -46,5 +46,23 @@ describe("fetchAgmarknetRecords", () => {
     const fetchImpl = vi.fn(async () => new Response("invalid key", { status: 403 })) as unknown as typeof fetch;
     await expect(fetchAgmarknetRecords({ apiKey: "bad", fetchImpl, retryDelayMs: 1 })).rejects.toThrow("403");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("fetchAgmarknetRecords via proxy", () => {
+  it("calls the proxy URL with the token header and the same query", async () => {
+    const fetchImpl = fakeApi(3, 1000);
+    await fetchAgmarknetRecords({
+      apiKey: "k",
+      state: "Madhya Pradesh",
+      proxy: { url: "https://kisan.example/api/agmarknet", token: "t0ken-t0ken-t0ken" },
+      fetchImpl,
+    });
+    const [input, init] = fetchImpl.mock.calls[0]!;
+    const url = new URL(String(input));
+    expect(url.origin + url.pathname).toBe("https://kisan.example/api/agmarknet");
+    expect(url.searchParams.get("api-key")).toBe("k");
+    expect(url.searchParams.get("filters[state.keyword]")).toBe("Madhya Pradesh");
+    expect(init?.headers).toEqual({ "x-proxy-token": "t0ken-t0ken-t0ken" });
   });
 });
