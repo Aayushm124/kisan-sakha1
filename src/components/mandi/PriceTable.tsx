@@ -1,4 +1,5 @@
-import { TrendingUp, TrendingDown, Minus, MapPin } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertCircle, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -8,52 +9,51 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useMandiPrices } from "@/hooks/useMandi";
+import { formatDate, formatRupees } from "@/lib/format";
+import { TrendBadge } from "./TrendBadge";
 
-const priceData = [
-  { id: 1, crop: "Wheat", district: "Indore", mandi: "Indore Mandi", minPrice: 2200, maxPrice: 2550, modalPrice: 2450, change: 5.2, trend: "up" },
-  { id: 2, crop: "Rice", district: "Bhopal", mandi: "Bhopal Central", minPrice: 2900, maxPrice: 3300, modalPrice: 3120, change: -2.1, trend: "down" },
-  { id: 3, crop: "Cotton", district: "Ujjain", mandi: "Ujjain Krishi", minPrice: 6500, maxPrice: 7200, modalPrice: 6850, change: 8.7, trend: "up" },
-  { id: 4, crop: "Soybean", district: "Dewas", mandi: "Dewas Mandi", minPrice: 4000, maxPrice: 4400, modalPrice: 4200, change: 0, trend: "neutral" },
-  { id: 5, crop: "Maize", district: "Jabalpur", mandi: "Jabalpur Market", minPrice: 1800, maxPrice: 2100, modalPrice: 1950, change: 3.5, trend: "up" },
-  { id: 6, crop: "Gram", district: "Gwalior", mandi: "Gwalior Mandi", minPrice: 4800, maxPrice: 5200, modalPrice: 5000, change: -1.5, trend: "down" },
-  { id: 7, crop: "Wheat", district: "Sagar", mandi: "Sagar Krishi", minPrice: 2150, maxPrice: 2480, modalPrice: 2380, change: 4.1, trend: "up" },
-  { id: 8, crop: "Rice", district: "Satna", mandi: "Satna Central", minPrice: 2850, maxPrice: 3250, modalPrice: 3080, change: -1.8, trend: "down" },
-  { id: 9, crop: "Groundnut", district: "Indore", mandi: "Indore Mandi", minPrice: 5200, maxPrice: 5800, modalPrice: 5500, change: 6.2, trend: "up" },
-  { id: 10, crop: "Mustard", district: "Bhopal", mandi: "Bhopal Central", minPrice: 4600, maxPrice: 5100, modalPrice: 4850, change: 2.3, trend: "up" },
-];
+const PAGE_SIZE = 15;
 
 interface PriceTableProps {
   selectedDistrict: string;
   selectedCrop: string;
+  search: string;
 }
 
-export function PriceTable({ selectedDistrict, selectedCrop }: PriceTableProps) {
-  const filteredData = priceData.filter((item) => {
-    const districtMatch = selectedDistrict === "all" || item.district.toLowerCase() === selectedDistrict;
-    const cropMatch = selectedCrop === "all" || item.crop.toLowerCase() === selectedCrop;
-    return districtMatch && cropMatch;
+export function PriceTable({ selectedDistrict, selectedCrop, search }: PriceTableProps) {
+  const [page, setPage] = useState(0);
+
+  // A new filter means a new result set; start again from its first page.
+  useEffect(() => setPage(0), [selectedDistrict, selectedCrop, search]);
+
+  const { data, isLoading, isError, error, isFetching, refetch } = useMandiPrices({
+    district: selectedDistrict,
+    commodity: selectedCrop,
+    search,
+    limit: PAGE_SIZE,
+    offset: page * PAGE_SIZE,
   });
 
-  const getTrendIcon = (trend: string) => {
-    if (trend === "up") return <TrendingUp className="w-4 h-4 text-accent" />;
-    if (trend === "down") return <TrendingDown className="w-4 h-4 text-destructive" />;
-    return <Minus className="w-4 h-4 text-muted-foreground" />;
-  };
-
-  const formatPrice = (price: number) => `₹${price.toLocaleString("en-IN")}`;
+  const total = data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const firstRow = total ? page * PAGE_SIZE + 1 : 0;
+  const lastRow = Math.min(total, (page + 1) * PAGE_SIZE);
 
   return (
     <div className="bg-card rounded-xl shadow-card border border-border overflow-hidden">
       <div className="p-4 md:p-6 border-b border-border">
         <h3 className="font-display text-xl font-semibold text-foreground">
-          Today's Mandi Prices
+          {data?.date ? `Mandi Prices · ${formatDate(data.date)}` : "Mandi Prices"}
         </h3>
         <p className="text-sm text-muted-foreground mt-1">
-          Prices are in ₹ per quintal • Last updated: 2 hours ago
+          Wholesale prices in ₹ per quintal · Change is against each mandi's previous report
         </p>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className={`overflow-x-auto transition-opacity ${isFetching && !isLoading ? "opacity-60" : ""}`}>
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
@@ -66,63 +66,99 @@ export function PriceTable({ selectedDistrict, selectedCrop }: PriceTableProps) 
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredData.length > 0 ? (
-              filteredData.map((item) => (
-                <TableRow key={item.id} className="hover:bg-muted/30">
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="bg-primary/10 text-primary font-medium">
-                        {item.crop}
-                      </Badge>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <MapPin className="w-3 h-3 text-muted-foreground" />
-                      <div>
-                        <p className="font-medium text-foreground">{item.mandi}</p>
-                        <p className="text-xs text-muted-foreground">{item.district}</p>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right font-medium text-muted-foreground">
-                    {formatPrice(item.minPrice)}
-                  </TableCell>
-                  <TableCell className="text-right font-medium text-muted-foreground">
-                    {formatPrice(item.maxPrice)}
-                  </TableCell>
-                  <TableCell className="text-right font-bold text-foreground">
-                    {formatPrice(item.modalPrice)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {getTrendIcon(item.trend)}
-                      <span
-                        className={`font-medium ${
-                          item.trend === "up"
-                            ? "text-accent"
-                            : item.trend === "down"
-                            ? "text-destructive"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        {item.change > 0 ? "+" : ""}
-                        {item.change}%
-                      </span>
-                    </div>
-                  </TableCell>
+            {isLoading &&
+              Array.from({ length: 6 }, (_, i) => (
+                <TableRow key={i}>
+                  {Array.from({ length: 6 }, (_, j) => (
+                    <TableCell key={j}>
+                      <Skeleton className="h-5 w-full" />
+                    </TableCell>
+                  ))}
                 </TableRow>
-              ))
-            ) : (
+              ))}
+
+            {isError && (
+              <TableRow>
+                <TableCell colSpan={6} className="py-10 text-center">
+                  <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                    <AlertCircle className="w-6 h-6 text-destructive" />
+                    <p>Couldn't load prices: {error.message}</p>
+                    <Button variant="outline" size="sm" onClick={() => refetch()}>
+                      Try again
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
+
+            {data?.items.map((item) => (
+              <TableRow key={item.id} className="hover:bg-muted/30">
+                <TableCell>
+                  <Badge variant="secondary" className="bg-primary/10 text-primary font-medium">
+                    {item.commodity}
+                  </Badge>
+                  {item.variety && <p className="text-xs text-muted-foreground mt-1">{item.variety}</p>}
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-3 h-3 text-muted-foreground shrink-0" />
+                    <div>
+                      <p className="font-medium text-foreground">{item.market}</p>
+                      <p className="text-xs text-muted-foreground">{item.district}</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell className="text-right font-medium text-muted-foreground">
+                  {formatRupees(item.minPrice)}
+                </TableCell>
+                <TableCell className="text-right font-medium text-muted-foreground">
+                  {formatRupees(item.maxPrice)}
+                </TableCell>
+                <TableCell className="text-right font-bold text-foreground">
+                  {formatRupees(item.modalPrice)}
+                </TableCell>
+                <TableCell className="text-right">
+                  <TrendBadge changePct={item.changePct} />
+                </TableCell>
+              </TableRow>
+            ))}
+
+            {data && data.items.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                  No data found for the selected filters.
+                  {data.date ? "No prices match these filters." : "No prices have been collected yet."}
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
       </div>
+
+      {total > PAGE_SIZE && (
+        <div className="flex items-center justify-between gap-4 p-4 border-t border-border text-sm text-muted-foreground">
+          <span>
+            {firstRow}–{lastRow} of {total}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => p - 1)}
+              disabled={page === 0 || isFetching}
+            >
+              <ChevronLeft className="w-4 h-4" /> Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => p + 1)}
+              disabled={page >= pageCount - 1 || isFetching}
+            >
+              Next <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

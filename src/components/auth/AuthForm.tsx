@@ -140,19 +140,20 @@ export function AuthForm({ role }: AuthFormProps) {
 
         toast({
           title: "Account created!",
-          description: "Welcome to FarmAssist. You're now logged in.",
+          description: "Welcome to Kisan Sakha. You're now logged in.",
         });
         navigate("/");
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       let errorMessage = "An error occurred. Please try again.";
-      
-      if (error.message.includes("User already registered")) {
+      const message = error instanceof Error ? error.message : "";
+
+      if (message.includes("User already registered")) {
         errorMessage = "This email is already registered. Please log in instead.";
-      } else if (error.message.includes("Invalid login credentials")) {
+      } else if (message.includes("Invalid login credentials")) {
         errorMessage = "Invalid email or password. Please try again.";
-      } else if (error.message) {
-        errorMessage = error.message;
+      } else if (message) {
+        errorMessage = message;
       }
 
       toast({
@@ -180,7 +181,7 @@ export function AuthForm({ role }: AuthFormProps) {
         <p className="text-muted-foreground">
           {isLogin
             ? "Enter your credentials to access your account"
-            : `Join FarmAssist as a ${roleLabel.toLowerCase()}`}
+            : `Join Kisan Sakha as a ${roleLabel.toLowerCase()}`}
         </p>
       </div>
 

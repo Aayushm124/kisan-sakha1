@@ -13,7 +13,7 @@ export function MandiHero() {
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-secondary/20 text-secondary-foreground mb-6">
             <TrendingUp className="w-4 h-4 text-secondary" />
-            <span className="text-sm font-medium">Live Market Data</span>
+            <span className="text-sm font-medium">Government Market Data</span>
           </div>
           
           <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-bold text-foreground mb-6">
@@ -22,18 +22,18 @@ export function MandiHero() {
           </h1>
           
           <p className="text-lg md:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-            Access real-time mandi prices across districts. Make informed decisions 
-            and get the best value for your produce.
+            Daily wholesale prices from mandis across your state, sourced from Agmarknet. 
+            Compare markets and get the best value for your produce.
           </p>
 
           <div className="flex flex-wrap justify-center gap-6 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-primary" />
-              <span>50+ Districts</span>
+              <span>Every Reporting Mandi</span>
             </div>
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-primary" />
-              <span>Updated Every Hour</span>
+              <span>Updated Daily</span>
             </div>
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-primary" />
