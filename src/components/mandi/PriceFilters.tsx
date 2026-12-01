@@ -7,36 +7,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-const districts = [
-  { value: "all", label: "All Districts" },
-  { value: "indore", label: "Indore" },
-  { value: "bhopal", label: "Bhopal" },
-  { value: "jabalpur", label: "Jabalpur" },
-  { value: "gwalior", label: "Gwalior" },
-  { value: "ujjain", label: "Ujjain" },
-  { value: "sagar", label: "Sagar" },
-  { value: "dewas", label: "Dewas" },
-  { value: "satna", label: "Satna" },
-];
-
-const crops = [
-  { value: "all", label: "All Crops" },
-  { value: "wheat", label: "Wheat" },
-  { value: "rice", label: "Rice" },
-  { value: "cotton", label: "Cotton" },
-  { value: "soybean", label: "Soybean" },
-  { value: "maize", label: "Maize" },
-  { value: "gram", label: "Gram (Chana)" },
-  { value: "groundnut", label: "Groundnut" },
-  { value: "mustard", label: "Mustard" },
-];
+import { useMandiFilters } from "@/hooks/useMandi";
 
 interface PriceFiltersProps {
   selectedDistrict: string;
   setSelectedDistrict: (value: string) => void;
   selectedCrop: string;
   setSelectedCrop: (value: string) => void;
+  search: string;
+  setSearch: (value: string) => void;
 }
 
 export function PriceFilters({
@@ -44,44 +23,56 @@ export function PriceFilters({
   setSelectedDistrict,
   selectedCrop,
   setSelectedCrop,
+  search,
+  setSearch,
 }: PriceFiltersProps) {
+  const { data, isLoading } = useMandiFilters();
+  const districts = data?.districts ?? [];
+  const crops = data?.commodities ?? [];
+
   return (
     <div className="bg-card rounded-xl p-4 md:p-6 shadow-card border border-border">
       <div className="flex items-center gap-2 mb-4">
         <Filter className="w-5 h-5 text-primary" />
         <h3 className="font-semibold text-foreground">Filter Prices</h3>
       </div>
-      
+
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input 
-            placeholder="Search mandi or crop..." 
+          <Input
+            placeholder="Search mandi or crop..."
             className="pl-10 bg-background"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label="Search mandi or crop"
+            maxLength={80}
           />
         </div>
-        
-        <Select value={selectedDistrict} onValueChange={setSelectedDistrict}>
-          <SelectTrigger className="bg-background">
+
+        <Select value={selectedDistrict} onValueChange={setSelectedDistrict} disabled={isLoading}>
+          <SelectTrigger className="bg-background" aria-label="District">
             <SelectValue placeholder="Select District" />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="all">All Districts</SelectItem>
             {districts.map((district) => (
-              <SelectItem key={district.value} value={district.value}>
-                {district.label}
+              <SelectItem key={district} value={district}>
+                {district}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
 
-        <Select value={selectedCrop} onValueChange={setSelectedCrop}>
-          <SelectTrigger className="bg-background">
+        <Select value={selectedCrop} onValueChange={setSelectedCrop} disabled={isLoading}>
+          <SelectTrigger className="bg-background" aria-label="Crop">
             <SelectValue placeholder="Select Crop" />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="all">All Crops</SelectItem>
             {crops.map((crop) => (
-              <SelectItem key={crop.value} value={crop.value}>
-                {crop.label}
+              <SelectItem key={crop} value={crop}>
+                {crop}
               </SelectItem>
             ))}
           </SelectContent>

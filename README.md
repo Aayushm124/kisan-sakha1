@@ -1,56 +1,91 @@
-# Welcome to my project
+# Kisan Sakha
 
-## Project info
+A farmer advisory web app. Farmers check daily wholesale **mandi prices** from government data, see 7-day price trends, browse a produce marketplace, and sign up as a farmer or consumer.
 
-**URL**: https://kisan-sakha1.vercel.app/
+**Live:** https://kisan-sakha1.vercel.app
 
-## How can I edit this code?
+## Architecture
 
-There are several ways of editing your application.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+```
+ data.gov.in (Agmarknet)                     Browser
+          │                                     │
+          │ daily, GitHub Actions cron           │ React + TanStack Query
+          ▼                                     ▼
+ ┌───────────────────┐   upsert    ┌──────────────────────┐
+ │ server/ ingest job │ ─────────▶ │ PostgreSQL (Supabase) │
+ └───────────────────┘             └──────────┬───────────┘
+                                              │ SQL
+                                   ┌──────────▼───────────┐
+                                   │ server/ Express API   │ ◀── GET /api/mandi/*
+                                   └──────────────────────┘
+ Auth (sign-up, login, farmer/consumer roles): Supabase Auth, called from the frontend.
 ```
 
-**Edit a file directly in GitHub**
+| Part | Stack |
+| --- | --- |
+| Frontend (`/`) | React 18, TypeScript (strict), Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts, React Hook Form + Zod |
+| API (`server/`) | Node.js 22, Express 5, TypeScript, `pg`, Zod validation, Helmet, CORS allow-list, rate limiting |
+| Data | PostgreSQL on Supabase, SQL migrations, Agmarknet data via the data.gov.in API |
+| Ops | GitHub Actions (CI + daily ingestion), Docker, Vitest + Supertest (unit and Postgres integration tests) |
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Mandi price pipeline
 
-**Use GitHub Codespaces**
+1. **Ingest** (`server/src/ingest`): a scheduled GitHub Action runs every evening. It fetches the day's prices for the configured states from data.gov.in, page by page with retries and backoff.
+2. **Normalise**: it cleans names, parses `dd/mm/yyyy` dates and comma-formatted prices, fixes swapped min/max values, and drops invalid rows. It also handles both Agmarknet field-name formats.
+3. **Store**: it upserts in batches, in one transaction, keyed on date + mandi + commodity + variety + grade. That makes re-runs idempotent: an unchanged re-run writes 0 rows. Each run is logged in `ingestion_runs`.
+4. **Serve**: the Express API answers the frontend's questions in SQL. That includes each mandi's change against its previous report (a `LATERAL` join), daily averages for the trend chart, and this-week-vs-last-week stat cards.
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+### API
 
-## What technologies are used for this project?
+| Endpoint | Returns |
+| --- | --- |
+| `GET /health` | `{ status: "ok" }` when the database is reachable |
+| `GET /api/mandi/prices?district&commodity&search&limit&offset` | Latest day's prices with % change per mandi, paginated |
+| `GET /api/mandi/trend?district&commodity&days=7` | Daily average modal price for the chosen (or top 4) crops |
+| `GET /api/mandi/summary?district` | Stat cards: 7-day average vs the previous 7 days |
+| `GET /api/mandi/filters` | Districts and crops seen in the last 30 days |
 
-This project is built with:
+Every endpoint also accepts `state` (default `Madhya Pradesh`). Prices are in ₹ per quintal.
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+## Run it locally
 
+You need Node.js 20+ and a PostgreSQL database. A local Postgres works, or use a free Supabase project.
+
+```sh
+# 1. API
+cd server
+cp .env.example .env          # set DATABASE_URL
+npm install
+npm run migrate
+npm run seed:dev              # optional: 3 weeks of sample prices, so no API key is needed
+npm run dev                   # http://localhost:4000
+
+# 2. Frontend (new terminal, from the repo root)
+cp .env.example .env          # Supabase keys + VITE_API_URL=http://localhost:4000
+npm install
+npm run dev                   # http://localhost:8080
+```
+
+To load real prices, get a free API key at [data.gov.in](https://data.gov.in), set `DATA_GOV_API_KEY` in `server/.env`, and run `npm run ingest`.
+
+## Tests
+
+```sh
+cd server
+npm test                                            # unit + API tests
+TEST_DATABASE_URL=postgres://... npm test           # also runs the SQL against a real (throwaway) Postgres
+```
+
+CI runs lint, type-checks and the build for the frontend. For the API, it runs the full test suite against a Postgres service container.
+
+## Deployment
+
+- **Frontend:** Vercel. Set `VITE_SUPABASE_*` and `VITE_API_URL`.
+- **API:** any Docker host (Render, Railway, Fly.io) using `server/Dockerfile`. Set `DATABASE_URL`, `DATABASE_SSL=true` and `CORS_ORIGINS`. Migrations run on start-up.
+- **Daily ingestion:** add the repository secrets `DATABASE_URL` and `DATA_GOV_API_KEY`. The workflow `.github/workflows/ingest-mandi-prices.yml` runs at 19:15 IST, and you can also start it by hand from the Actions tab.
+
+## Roadmap
+
+- [ ] Price alerts by email or WhatsApp when a crop crosses a farmer's target price
+- [ ] Move marketplace listings from `src/data/products.ts` into Postgres so farmers can post produce
+- [ ] Hindi language support

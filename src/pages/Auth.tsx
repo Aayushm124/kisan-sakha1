@@ -66,7 +66,7 @@ export default function Auth() {
             <Leaf className="w-5 h-5 text-primary-foreground" />
           </div>
           <span className="font-display text-xl font-bold text-foreground">
-            Farm<span className="text-secondary">Assist</span>
+            Kisan <span className="text-secondary">Sakha</span>
           </span>
         </motion.a>
       </header>
