@@ -30,6 +30,12 @@ const envSchema = z.object({
   /** Google AI Studio key for crop disease detection. Without it the feature is off. */
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
+  /**
+   * Optional proxy for Gemini calls (api/gemini/[...path].ts on Vercel, Mumbai).
+   * Gemini rejects some server regions, including Render Singapore.
+   */
+  GEMINI_PROXY_URL: z.string().url().optional(),
+  GEMINI_PROXY_TOKEN: z.string().min(16).optional(),
   /** Supabase project the frontend signs users in with; used to check their tokens. */
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_ANON_KEY: z.string().optional(),

@@ -78,8 +78,11 @@ export type GenerateJson = (args: {
   schema: unknown;
 }) => Promise<string | undefined>;
 
-export function geminiGenerateJson(apiKey: string): GenerateJson {
-  const ai = new GoogleGenAI({ apiKey });
+export function geminiGenerateJson(apiKey: string, proxy?: { url: string; token: string }): GenerateJson {
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: proxy ? { baseUrl: proxy.url, headers: { "x-proxy-token": proxy.token } } : undefined,
+  });
   return async ({ model, systemInstruction, prompt, imageBase64, schema }) => {
     const response = await ai.models.generateContent({
       model,
