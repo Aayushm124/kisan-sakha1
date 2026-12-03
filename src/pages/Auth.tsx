@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { nextPath } from "@/lib/authRedirect";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Leaf, Tractor, ShoppingBag, ArrowLeft } from "lucide-react";
@@ -26,7 +27,7 @@ export default function Auth() {
         
         // Redirect to home if logged in
         if (session?.user) {
-          navigate("/");
+          navigate(nextPath());
         }
       }
     );
@@ -38,7 +39,7 @@ export default function Auth() {
       setIsLoading(false);
       
       if (session?.user) {
-        navigate("/");
+        navigate(nextPath());
       }
     });
 
