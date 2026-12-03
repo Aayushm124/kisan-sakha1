@@ -16,6 +16,31 @@ export interface Diagnoser {
 export class DiagnosisFailedError extends Error {}
 /** The model provider refused because of quota or load; worth retrying later. */
 export class DiagnosisBusyError extends Error {}
+/** The model provider rejected the request (bad key, unknown model, bad request). */
+export class DiagnosisProviderError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | undefined,
+  ) {
+    super(message);
+  }
+}
+
+/** Google API keys start with "AIza"; never let one reach a log line or a response. */
+export function redactSecrets(text: string) {
+  return text.replace(/AIza[0-9A-Za-z_-]{20,}/g, "AIza…[hidden]");
+}
+
+/** A short, safe description of an error from the Gemini SDK. */
+export function describeProviderError(error: unknown) {
+  const status = (error as { status?: number }).status;
+  let message = String((error as Error)?.message ?? error);
+  // The SDK often puts Google's JSON error body in the message; keep only its text.
+  const inner = /"message"\s*:\s*"([^"]+)"/.exec(message);
+  if (inner) message = inner[1]!;
+  message = redactSecrets(message).replace(/\s+/g, " ").slice(0, 200);
+  return { status, message };
+}
 
 const SYSTEM_INSTRUCTION = `You are an experienced plant pathologist helping small farmers in India.
 You will receive one photo of a crop. Diagnose only what the photo shows.
@@ -97,7 +122,8 @@ export function createDiagnoser(options: { model: string; generate: GenerateJson
         });
       } catch (error) {
         if (isBusy(error)) throw new DiagnosisBusyError("The AI service is busy. Please try again in a minute.");
-        throw error;
+        const { status, message } = describeProviderError(error);
+        throw new DiagnosisProviderError(message, status);
       }
 
       // Structured output guarantees valid JSON in the right shape, not sensible

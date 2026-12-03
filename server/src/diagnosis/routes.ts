@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { requireUser, type VerifyToken } from "../auth/supabase.js";
-import { DiagnosisBusyError, DiagnosisFailedError, type Diagnoser } from "./gemini.js";
+import { DiagnosisBusyError, DiagnosisFailedError, DiagnosisProviderError, type Diagnoser } from "./gemini.js";
 import { InvalidImageError, processImage } from "./image.js";
 import type { DiagnosisRepository } from "./repository.js";
 
@@ -102,7 +102,17 @@ export function diagnosisRouter(deps: DiagnosisDeps | null) {
         return;
       }
       if (error instanceof DiagnosisFailedError) {
+        console.error(`[diagnosis] unusable AI reply (model ${deps.diagnoser.model}): ${error.message}`);
         res.status(502).json({ error: error.message });
+        return;
+      }
+      if (error instanceof DiagnosisProviderError) {
+        console.error(
+          `[diagnosis] Gemini rejected the request (model ${deps.diagnoser.model}, status ${error.status ?? "?"}): ${error.message}`,
+        );
+        res.status(502).json({
+          error: `The AI service returned an error${error.status ? ` (${error.status})` : ""}: ${error.message}`,
+        });
         return;
       }
       throw error;
