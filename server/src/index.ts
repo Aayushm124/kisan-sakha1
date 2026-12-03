@@ -13,7 +13,11 @@ const pool = createPool(config);
 await migrate(pool);
 
 const diagnosisReady = Boolean(config.GEMINI_API_KEY && config.SUPABASE_URL && config.SUPABASE_ANON_KEY);
-if (!diagnosisReady) {
+if (diagnosisReady) {
+  console.log(
+    `Disease detection on (model ${config.GEMINI_MODEL}, ${config.GEMINI_PROXY_URL ? `via ${new URL(config.GEMINI_PROXY_URL).host}` : "direct to Google"})`,
+  );
+} else {
   console.warn("Disease detection is off: set GEMINI_API_KEY, SUPABASE_URL and SUPABASE_ANON_KEY to enable it.");
 }
 
@@ -26,7 +30,12 @@ const app = createApp({
         repo: createDiagnosisRepository(pool),
         diagnoser: createDiagnoser({
           model: config.GEMINI_MODEL,
-          generate: geminiGenerateJson(config.GEMINI_API_KEY!),
+          generate: geminiGenerateJson(
+            config.GEMINI_API_KEY!,
+            config.GEMINI_PROXY_URL && config.GEMINI_PROXY_TOKEN
+              ? { url: config.GEMINI_PROXY_URL, token: config.GEMINI_PROXY_TOKEN }
+              : undefined,
+          ),
         }),
         verifyToken: createSupabaseVerifier({ url: config.SUPABASE_URL!, anonKey: config.SUPABASE_ANON_KEY! }),
         dailyLimit: config.DIAGNOSIS_DAILY_LIMIT,
