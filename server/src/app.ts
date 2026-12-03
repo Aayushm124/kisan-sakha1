@@ -90,7 +90,7 @@ export function createApp({
       });
       return;
     }
-    console.error(error);
+    console.error(`[api] unhandled error on ${_req.method} ${_req.path}:`, error);
     res.status(500).json({ error: "Something went wrong" });
   };
   app.use(errorHandler);

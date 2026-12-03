@@ -1,7 +1,7 @@
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
-import { DiagnosisBusyError, DiagnosisFailedError, type Diagnoser } from "../src/diagnosis/gemini.js";
+import { DiagnosisBusyError, DiagnosisFailedError, DiagnosisProviderError, type Diagnoser } from "../src/diagnosis/gemini.js";
 import type { DiagnosisRecord, DiagnosisRepository, NewDiagnosis } from "../src/diagnosis/repository.js";
 import type { MandiRepository } from "../src/mandi/types.js";
 import { leafPhoto, sampleResult } from "./helpers/fixtures.js";
@@ -102,10 +102,15 @@ describe("/api/diagnoses", () => {
   });
 
   it("explains AI failures without saving anything", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(diagnoser.diagnose).mockRejectedValueOnce(new DiagnosisBusyError("busy"));
     await post().attach("photo", photo, "leaf.jpg").expect(503, { error: "busy" });
     vi.mocked(diagnoser.diagnose).mockRejectedValueOnce(new DiagnosisFailedError("bad answer"));
     await post().attach("photo", photo, "leaf.jpg").expect(502, { error: "bad answer" });
+    vi.mocked(diagnoser.diagnose).mockRejectedValueOnce(new DiagnosisProviderError("API key not valid", 400));
+    await post()
+      .attach("photo", photo, "leaf.jpg")
+      .expect(502, { error: "The AI service returned an error (400): API key not valid" });
     expect(repo.create).not.toHaveBeenCalled();
   });
 
