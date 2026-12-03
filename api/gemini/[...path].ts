@@ -1,0 +1,54 @@
+/**
+ * Vercel Function, deployed in Mumbai (bom1, see vercel.json).
+ *
+ * Google's Gemini API rejects requests from some server IP ranges, including
+ * Render's Singapore region ("User location is not supported for the API
+ * use"). The API server sends its Gemini calls through here instead.
+ *
+ * Forwards only POST .../models/<model>:generateContent, only the headers
+ * Gemini needs, and only for callers holding the proxy token. The Gemini API
+ * key travels in the caller's x-goog-api-key header; it is never stored here.
+ */
+import { hasValidProxyToken } from "../_proxyAuth";
+
+const UPSTREAM = "https://generativelanguage.googleapis.com";
+const ALLOWED_PATH = /^\/(v1|v1beta)\/models\/[A-Za-z0-9.-]+:generateContent$/;
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+
+export async function POST(request: Request) {
+  const token = process.env.GEMINI_PROXY_TOKEN ?? process.env.AGMARKNET_PROXY_TOKEN;
+  if (!hasValidProxyToken(request, token)) {
+    return Response.json({ error: { message: "Unauthorized" } }, { status: 401 });
+  }
+
+  const path = new URL(request.url).pathname.replace(/^\/api\/gemini/, "");
+  if (!ALLOWED_PATH.test(path)) {
+    return Response.json({ error: { message: "Not allowed" } }, { status: 403 });
+  }
+
+  const apiKey = request.headers.get("x-goog-api-key");
+  if (!apiKey) return Response.json({ error: { message: "Missing API key" } }, { status: 400 });
+
+  const body = await request.text();
+  if (body.length > MAX_BODY_BYTES) {
+    return Response.json({ error: { message: "Request too large" } }, { status: 413 });
+  }
+
+  try {
+    const response = await fetch(`${UPSTREAM}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+      body,
+      signal: AbortSignal.timeout(55_000),
+    });
+    return new Response(await response.text(), {
+      status: response.status,
+      headers: { "content-type": response.headers.get("content-type") ?? "application/json" },
+    });
+  } catch (error) {
+    return Response.json(
+      { error: { message: `Could not reach Gemini: ${(error as Error).message}` } },
+      { status: 502 },
+    );
+  }
+}

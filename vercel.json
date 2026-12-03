@@ -4,6 +4,9 @@
   "functions": {
     "api/agmarknet.ts": {
       "maxDuration": 60
+    },
+    "api/gemini/[...path].ts": {
+      "maxDuration": 60
     }
   },
   "rewrites": [

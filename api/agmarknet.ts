@@ -7,20 +7,14 @@
  * parameters, and only for callers holding AGMARKNET_PROXY_TOKEN.
  */
 
+import { hasValidProxyToken } from "./_proxyAuth";
+
 const UPSTREAM = "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070";
 const ALLOWED_PARAMS = ["api-key", "format", "limit", "offset", "filters[state.keyword]"];
 
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
 
 export async function GET(request: Request) {
-  const expected = process.env.AGMARKNET_PROXY_TOKEN;
-  const given = request.headers.get("x-proxy-token") ?? "";
-  if (!expected || !timingSafeEqual(given, expected)) {
+  if (!hasValidProxyToken(request, process.env.AGMARKNET_PROXY_TOKEN)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
