@@ -1,6 +1,6 @@
 /** Typed client for the Kisan Sakha API in server/. Shapes mirror server/src/mandi/types.ts. */
 
-const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
+export const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 
 export interface PriceItem {
   id: string;

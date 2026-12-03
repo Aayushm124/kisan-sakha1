@@ -46,3 +46,22 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  docker:
+    # Builds the exact image Render runs and checks that image processing
+    # (sharp's native binary for Alpine) works inside it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t kisan-api server
+      - name: Process a photo inside the image
+        run: |
+          docker run --rm --entrypoint node kisan-api -e "
+            const sharp = require('sharp');
+            import('/app/dist/diagnosis/image.js').then(async ({ processImage }) => {
+              const photo = await sharp({ create: { width: 1600, height: 1200, channels: 3, background: '#2d8237' } }).jpeg().toBuffer();
+              const { image, thumbnail } = await processImage(photo);
+              const meta = await sharp(image).metadata();
+              if (meta.width !== 1024) throw new Error('unexpected width ' + meta.width);
+              console.log('sharp ok in image:', image.length, 'bytes,', thumbnail.length, 'byte thumbnail');
+            }).catch((e) => { console.error(e); process.exit(1); });"
