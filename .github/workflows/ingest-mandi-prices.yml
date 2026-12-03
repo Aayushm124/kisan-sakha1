@@ -4,6 +4,9 @@ on:
   schedule:
     # 13:45 UTC = 19:15 IST, after most mandis have reported the day's prices.
     - cron: "45 13 * * *"
+    # 02:15 UTC = 07:45 IST: picks up late reports, and covers a skipped evening
+    # run (GitHub does not guarantee scheduled runs). Upserts make re-runs safe.
+    - cron: "15 2 * * *"
   workflow_dispatch: {}
 
 concurrency:
