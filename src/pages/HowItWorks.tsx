@@ -16,38 +16,38 @@ const steps = [
     icon: Cpu,
     step: "02",
     title: "AI Analysis",
-    description: "Our advanced AI powered by deep learning models instantly analyzes the image to detect diseases, pests, and nutrient deficiencies with high accuracy.",
+    description: "A vision AI model (Google Gemini) examines the photo for signs of disease, pests and nutrient deficiency, and says how confident it is.",
   },
   {
     icon: FileCheck,
     step: "03",
     title: "Get Results",
-    description: "Receive detailed diagnosis including disease name, severity level, affected crop area, and comprehensive treatment recommendations.",
+    description: "See the likely problem, its severity, the symptoms it spotted, and what to do now, in English or Hindi.",
   },
   {
     icon: Sprout,
     step: "04",
     title: "Save Your Crop",
-    description: "Apply the recommended organic or chemical solutions and preventive measures. Track your crop's recovery progress over time.",
+    description: "Apply the organic or chemical options and prevention tips. Every scan is saved, so you can compare photos as the crop recovers.",
   },
 ];
 
 const features = [
   {
-    title: "Multi-Disease Detection",
-    description: "Identify over 50+ crop diseases across various plant species including rice, wheat, tomato, potato, and more.",
+    title: "Any Crop, Any Problem",
+    description: "Works on photos of wheat, rice, soyabean, tomato, cotton and more: fungal, bacterial and viral diseases, pests and nutrient deficiencies.",
   },
   {
-    title: "Real-time Analysis",
-    description: "Get instant results within seconds. No waiting, no delays - just quick and accurate diagnosis.",
+    title: "Answers in Seconds",
+    description: "Most photos are analysed in 5 to 15 seconds. Photos are shrunk on your phone first, so it works on slow connections.",
   },
   {
     title: "Treatment Recommendations",
     description: "Receive both organic and chemical treatment options tailored to your specific crop and disease severity.",
   },
   {
-    title: "Offline Capability",
-    description: "Download disease information for offline access in areas with limited internet connectivity.",
+    title: "Honest About Uncertainty",
+    description: "If the photo is unclear or the AI is unsure, it says so, and points you to your Krishi Vigyan Kendra or the Kisan Call Centre.",
   },
 ];
 
@@ -72,7 +72,7 @@ export default function HowItWorks() {
               How Our AI Disease Detection Works
             </h1>
             <p className="text-lg text-muted-foreground mb-8">
-              Our cutting-edge artificial intelligence system uses deep learning models trained on millions of crop images to accurately identify diseases and provide actionable treatment recommendations.
+              Take a photo, and our AI crop doctor suggests the most likely problem and practical treatments, written for farmers.
             </p>
           </motion.div>
         </div>
@@ -183,10 +183,10 @@ export default function HowItWorks() {
               Ready to Protect Your Crops?
             </h2>
             <p className="text-lg text-muted-foreground mb-8">
-              Join thousands of farmers who are already using our AI-powered disease detection to save their crops and increase yields.
+              Catch crop problems early, before they spread. It is free to use.
             </p>
             <Button asChild size="lg" className="rounded-full px-8">
-              <Link to="/auth">Get Started Free</Link>
+              <Link to="/disease-detection">Check Your Crop Now</Link>
             </Button>
           </motion.div>
         </div>

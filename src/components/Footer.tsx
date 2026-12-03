@@ -2,9 +2,9 @@ import { Leaf, Mail, Phone, MapPin } from "lucide-react";
 
 const footerLinks = {
   product: [
-    { name: "Disease Detection", href: "#" },
-    { name: "Mandi Prices", href: "#" },
-    { name: "Marketplace", href: "#" },
+    { name: "Disease Detection", href: "/disease-detection" },
+    { name: "Mandi Prices", href: "/mandi-prices" },
+    { name: "Marketplace", href: "/marketplace" },
     { name: "Internship Program", href: "#" },
   ],
   company: [

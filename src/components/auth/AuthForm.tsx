@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { nextPath } from "@/lib/authRedirect";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Mail, Lock, User, Phone, MapPin, Eye, EyeOff, Loader2 } from "lucide-react";
@@ -93,9 +94,9 @@ export function AuthForm({ role }: AuthFormProps) {
           title: "Welcome back!",
           description: "You have successfully logged in.",
         });
-        navigate("/");
+        navigate(nextPath());
       } else {
-        const redirectUrl = `${window.location.origin}/`;
+        const redirectUrl = `${window.location.origin}${nextPath()}`;
 
         const { data, error } = await supabase.auth.signUp({
           email: formData.email,
@@ -142,7 +143,7 @@ export function AuthForm({ role }: AuthFormProps) {
           title: "Account created!",
           description: "Welcome to Kisan Sakha. You're now logged in.",
         });
-        navigate("/");
+        navigate(nextPath());
       }
     } catch (error: unknown) {
       let errorMessage = "An error occurred. Please try again.";

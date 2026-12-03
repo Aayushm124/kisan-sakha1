@@ -27,6 +27,13 @@ const envSchema = z.object({
   /** Optional proxy in India for data.gov.in (see api/agmarknet.ts). Needs both values. */
   AGMARKNET_PROXY_URL: z.string().url().optional(),
   AGMARKNET_PROXY_TOKEN: z.string().min(16).optional(),
+  /** Google AI Studio key for crop disease detection. Without it the feature is off. */
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
+  /** Supabase project the frontend signs users in with; used to check their tokens. */
+  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_ANON_KEY: z.string().optional(),
+  DIAGNOSIS_DAILY_LIMIT: z.coerce.number().int().min(1).default(15),
   /** States to ingest. Empty means every state. */
   INGEST_STATES: csv,
 });

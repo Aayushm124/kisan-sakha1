@@ -1,6 +1,6 @@
 # Kisan Sakha
 
-A farmer advisory web app. Farmers check daily wholesale **mandi prices** from government data, see 7-day price trends, browse a produce marketplace, and sign up as a farmer or consumer.
+A farmer advisory web app. Farmers photograph a sick crop and get an **AI diagnosis with treatment advice** in English or Hindi, check daily wholesale **mandi prices** from government data, browse a produce marketplace, and sign up as a farmer or consumer.
 
 **Live:** https://kisan-sakha1.vercel.app
 
@@ -24,9 +24,26 @@ A farmer advisory web app. Farmers check daily wholesale **mandi prices** from g
 | Part | Stack |
 | --- | --- |
 | Frontend (`/`) | React 18, TypeScript (strict), Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts, React Hook Form + Zod |
-| API (`server/`) | Node.js 22, Express 5, TypeScript, `pg`, Zod validation, Helmet, CORS allow-list, rate limiting |
+| API (`server/`) | Node.js 22, Express 5, TypeScript, `pg`, Zod validation, Helmet, CORS allow-list, rate limiting, Multer + sharp (image processing), Google Gemini (`@google/genai`) |
 | Data | PostgreSQL on Supabase, SQL migrations, Agmarknet data via the data.gov.in API |
 | Ops | GitHub Actions (CI + daily ingestion), Vercel Function proxy in Mumbai, Docker, Vitest + Supertest (unit and Postgres integration tests) |
+
+## AI crop disease detection
+
+`/disease-detection`: a signed-in farmer uploads or takes a photo and gets a likely diagnosis, severity, symptoms, and immediate, organic and chemical treatment options, in English or Hindi. Every scan is saved to their history.
+
+1. **Browser** shrinks the photo to about 1280px before upload (a 5 MB camera photo becomes ~200 KB), which helps on slow connections.
+2. **Auth**: the API checks the user's Supabase access token with Supabase Auth, cached for 5 minutes.
+3. **Image**: `sharp` decodes the upload to prove it's a real image, fixes rotation, resizes it to 1024px plus a 256px thumbnail, and re-encodes it, which **strips EXIF and GPS location**.
+4. **AI**: Gemini (model configurable) gets the photo with a system prompt written for Indian smallholders and a **JSON Schema generated from the Zod schema**. Every reply is validated again with Zod before anyone sees it. Unclear photos, non-plant photos and low confidence are reported honestly.
+5. **Limits**: 15 scans per user per day (configurable) and 10 per IP per minute protect the free AI quota.
+
+| Endpoint (all need `Authorization: Bearer <supabase token>`) | Does |
+| --- | --- |
+| `POST /api/diagnoses` (multipart: `photo`, `cropHint?`, `language=en\|hi`) | Diagnose and save |
+| `GET /api/diagnoses` | The user's recent scans |
+| `GET /api/diagnoses/:id` · `GET /api/diagnoses/:id/image?size=full\|thumb` | One scan, its photo |
+| `DELETE /api/diagnoses/:id` | Delete a scan |
 
 ## Mandi price pipeline
 
@@ -81,7 +98,7 @@ CI runs lint, type-checks and the build for the frontend. For the API, it runs t
 ## Deployment
 
 - **Frontend:** Vercel. Set `VITE_SUPABASE_*` and `VITE_API_URL`.
-- **API:** any Docker host (Render, Railway, Fly.io) using `server/Dockerfile`. Set `DATABASE_URL`, `DATABASE_SSL=true` and `CORS_ORIGINS`. Migrations run on start-up.
+- **API:** any Docker host (Render, Railway, Fly.io) using `server/Dockerfile`. Set `DATABASE_URL`, `DATABASE_SSL=true` and `CORS_ORIGINS`. For disease detection also set `GEMINI_API_KEY` ([free key](https://aistudio.google.com/apikey)), `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Migrations run on start-up.
 - **Daily ingestion:** add the repository secrets `DATABASE_URL`, `DATA_GOV_API_KEY` and `AGMARKNET_PROXY_TOKEN`, and set the same `AGMARKNET_PROXY_TOKEN` in Vercel. The workflow `.github/workflows/ingest-mandi-prices.yml` runs at 19:15 IST, and you can also start it by hand from the Actions tab.
 
 ## Roadmap

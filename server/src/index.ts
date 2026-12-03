@@ -2,6 +2,9 @@ import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
+import { createSupabaseVerifier } from "./auth/supabase.js";
+import { createDiagnoser, geminiGenerateJson } from "./diagnosis/gemini.js";
+import { createDiagnosisRepository } from "./diagnosis/repository.js";
 import { createMandiRepository } from "./mandi/repository.js";
 
 const config = loadConfig();
@@ -9,10 +12,26 @@ const pool = createPool(config);
 
 await migrate(pool);
 
+const diagnosisReady = Boolean(config.GEMINI_API_KEY && config.SUPABASE_URL && config.SUPABASE_ANON_KEY);
+if (!diagnosisReady) {
+  console.warn("Disease detection is off: set GEMINI_API_KEY, SUPABASE_URL and SUPABASE_ANON_KEY to enable it.");
+}
+
 const app = createApp({
   repo: createMandiRepository(pool),
   defaultState: config.DEFAULT_STATE,
   corsOrigins: config.CORS_ORIGINS,
+  diagnosis: diagnosisReady
+    ? {
+        repo: createDiagnosisRepository(pool),
+        diagnoser: createDiagnoser({
+          model: config.GEMINI_MODEL,
+          generate: geminiGenerateJson(config.GEMINI_API_KEY!),
+        }),
+        verifyToken: createSupabaseVerifier({ url: config.SUPABASE_URL!, anonKey: config.SUPABASE_ANON_KEY! }),
+        dailyLimit: config.DIAGNOSIS_DAILY_LIMIT,
+      }
+    : null,
 });
 
 const server = app.listen(config.PORT, () => {

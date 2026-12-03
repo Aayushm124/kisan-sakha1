@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import { ZodError } from "zod";
+import { diagnosisRouter, type DiagnosisDeps } from "./diagnosis/routes.js";
 import { mandiRouter } from "./mandi/routes.js";
 import type { MandiRepository } from "./mandi/types.js";
 
@@ -12,9 +13,17 @@ export interface AppOptions {
   corsOrigins: string[];
   /** Requests allowed per IP per minute. */
   rateLimitPerMinute?: number;
+  /** Null when the AI key or Supabase settings are missing; the endpoints then answer 503. */
+  diagnosis?: DiagnosisDeps | null;
 }
 
-export function createApp({ repo, defaultState, corsOrigins, rateLimitPerMinute = 120 }: AppOptions) {
+export function createApp({
+  repo,
+  defaultState,
+  corsOrigins,
+  rateLimitPerMinute = 120,
+  diagnosis = null,
+}: AppOptions) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -24,7 +33,8 @@ export function createApp({ repo, defaultState, corsOrigins, rateLimitPerMinute 
   app.use(
     cors({
       origin: corsOrigins.length ? corsOrigins : false,
-      methods: ["GET"],
+      methods: ["GET", "POST", "DELETE"],
+      allowedHeaders: ["Authorization", "Content-Type"],
       maxAge: 86_400,
     }),
   );
@@ -48,12 +58,25 @@ export function createApp({ repo, defaultState, corsOrigins, rateLimitPerMinute 
       message: { error: "Too many requests, please slow down." },
     }),
   );
-  app.use("/api", (_req, res, next) => {
+  app.use("/api/mandi", (_req, res, next) => {
     // Prices change once a day; let browsers and CDNs reuse responses briefly.
     res.set("Cache-Control", "public, max-age=300");
     next();
   });
   app.use("/api/mandi", mandiRouter(repo, defaultState));
+  app.use(
+    "/api/diagnoses",
+    // AI calls are the expensive part: a tighter per-IP limit on top of the per-user daily cap.
+    rateLimit({
+      windowMs: 60_000,
+      limit: 10,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      skip: (req) => req.method !== "POST",
+      message: { error: "Too many scans at once. Please wait a minute." },
+    }),
+    diagnosisRouter(diagnosis),
+  );
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });

@@ -7,6 +7,7 @@ import {
   ArrowRight,
   CheckCircle2
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 
 const features = [
@@ -14,7 +15,8 @@ const features = [
     icon: ScanLine,
     title: "AI Crop Disease Detection",
     description: "Upload a photo of your crop and get instant AI-powered diagnosis with treatment recommendations.",
-    benefits: ["95% accuracy rate", "50+ crop diseases", "Instant results"],
+    benefits: ["Any crop photo", "English & Hindi", "Organic + chemical options"],
+    href: "/disease-detection",
     color: "leaf",
     gradient: "from-leaf to-leaf-light",
   },
@@ -132,13 +134,19 @@ export function Features() {
                 </ul>
 
                 {/* CTA */}
-                <Button 
-                  variant="ghost" 
-                  className="group/btn p-0 h-auto text-primary hover:text-primary"
-                >
-                  Learn more
-                  <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
-                </Button>
+                {feature.href ? (
+                  <Button asChild variant="ghost" className="group/btn p-0 h-auto text-primary hover:text-primary">
+                    <Link to={feature.href}>
+                      Try it now
+                      <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button variant="ghost" className="group/btn p-0 h-auto text-primary hover:text-primary">
+                    Learn more
+                    <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+                  </Button>
+                )}
               </div>
             </motion.div>
           ))}
