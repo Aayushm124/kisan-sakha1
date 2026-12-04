@@ -27,6 +27,14 @@ const trendQuery = baseQuery.extend({
   days: z.coerce.number().int().min(2).max(90).default(7),
 });
 
+const bestQuery = z.object({
+  state: text(60),
+  district: text(80),
+  commodity: z.string().trim().min(1, "Choose a crop").max(80),
+  days: z.coerce.number().int().min(1).max(30).default(7),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+
 export function mandiRouter(repo: MandiRepository, defaultState: string) {
   const router = Router();
 
@@ -43,6 +51,11 @@ export function mandiRouter(repo: MandiRepository, defaultState: string) {
   router.get("/summary", async (req, res) => {
     const query = baseQuery.parse(req.query);
     res.json(await repo.summary({ state: query.state ?? defaultState, district: query.district }));
+  });
+
+  router.get("/best", async (req, res) => {
+    const query = bestQuery.parse(req.query);
+    res.json(await repo.bestMandis({ ...query, state: query.state ?? defaultState }));
   });
 
   router.get("/filters", async (req, res) => {

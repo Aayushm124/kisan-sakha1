@@ -1,5 +1,8 @@
 import type pg from "pg";
 import type {
+  BestMandiItem,
+  BestMandiQuery,
+  BestMandiResult,
   FilterOptions,
   MandiRepository,
   PricePage,
@@ -250,6 +253,67 @@ export function createMandiRepository(pool: pg.Pool): MandiRepository {
         states: states.rows.map((row) => row.state),
         districts: rest.rows.filter((row) => row.kind === "district").map((row) => row.value),
         commodities: rest.rows.filter((row) => row.kind === "commodity").map((row) => row.value),
+      };
+    },
+
+    async bestMandis(query: BestMandiQuery): Promise<BestMandiResult> {
+      const empty: BestMandiResult = {
+        commodity: null,
+        latestDate: null,
+        markets: 0,
+        stateAverage: null,
+        items: [],
+        bestInDistrict: null,
+      };
+      const latest = await latestDate(query.state, undefined, query.commodity);
+      if (!latest) return empty;
+
+      // One row per mandi per day (averaging varieties), then each mandi's latest
+      // day in the window and the day before it for the change column.
+      const { rows } = await pool.query(
+        `WITH daily AS (
+           SELECT market, district, commodity, arrival_date,
+                  avg(modal_price) AS modal, min(min_price) AS low, max(max_price) AS high
+             FROM mandi_prices
+            WHERE state = $1 AND lower(commodity) = lower($2)
+              AND arrival_date > $3::date - $4::int - 7
+            GROUP BY market, district, commodity, arrival_date
+         ), ordered AS (
+           SELECT *,
+                  row_number() OVER w AS rn,
+                  lead(modal) OVER w  AS previous_modal
+             FROM daily
+           WINDOW w AS (PARTITION BY market, district ORDER BY arrival_date DESC)
+         )
+         SELECT market, district, commodity, arrival_date AS date,
+                round(modal)::int AS modal, round(low)::int AS low, round(high)::int AS high,
+                round(previous_modal)::int AS previous_modal
+           FROM ordered
+          WHERE rn = 1 AND arrival_date > $3::date - $4::int
+          ORDER BY modal DESC, market`,
+        [query.state, query.commodity, latest, query.days],
+      );
+      if (!rows.length) return empty;
+
+      const items: BestMandiItem[] = rows.map((row) => ({
+        market: row.market,
+        district: row.district,
+        date: row.date,
+        modalPrice: row.modal,
+        minPrice: row.low,
+        maxPrice: row.high,
+        changePct: pctChange(row.modal, row.previous_modal),
+      }));
+      const district = query.district?.toLowerCase();
+      const stateAverage = Math.round(items.reduce((sum, item) => sum + item.modalPrice, 0) / items.length);
+
+      return {
+        commodity: rows[0].commodity,
+        latestDate: latest,
+        markets: items.length,
+        stateAverage,
+        items: items.slice(0, query.limit),
+        bestInDistrict: district ? (items.find((item) => item.district.toLowerCase() === district) ?? null) : null,
       };
     },
   };

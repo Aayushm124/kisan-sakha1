@@ -68,11 +68,46 @@ export interface FilterOptions {
   commodities: string[];
 }
 
+export interface BestMandiQuery {
+  state: string;
+  commodity: string;
+  /** The farmer's own district, to compare against the best price in the state. */
+  district?: string;
+  /** Only mandis that reported within this many days of the latest report count. */
+  days: number;
+  limit: number;
+}
+
+export interface BestMandiItem {
+  market: string;
+  district: string;
+  /** Date of this mandi's latest report for the crop. */
+  date: string;
+  /** Average modal price across varieties that day, ₹/quintal. */
+  modalPrice: number;
+  minPrice: number;
+  maxPrice: number;
+  /** Change since this mandi's previous report, in percent. */
+  changePct: number | null;
+}
+
+export interface BestMandiResult {
+  commodity: string | null;
+  latestDate: string | null;
+  /** How many mandis reported the crop in the window. */
+  markets: number;
+  stateAverage: number | null;
+  items: BestMandiItem[];
+  /** Best mandi in the farmer's district, if a district was given and it reported. */
+  bestInDistrict: BestMandiItem | null;
+}
+
 /** Everything the HTTP layer needs from the database. Faked in tests. */
 export interface MandiRepository {
   listPrices(query: PriceQuery): Promise<PricePage>;
   trend(query: TrendQuery): Promise<TrendResult>;
   summary(query: { state: string; district?: string }): Promise<Summary>;
   filters(query: { state: string }): Promise<FilterOptions>;
+  bestMandis(query: BestMandiQuery): Promise<BestMandiResult>;
   ping(): Promise<void>;
 }

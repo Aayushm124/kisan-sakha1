@@ -3,6 +3,7 @@ import express, { type ErrorRequestHandler } from "express";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import { ZodError } from "zod";
+import { alertRouter, type AlertDeps } from "./alerts/routes.js";
 import { diagnosisRouter, type DiagnosisDeps } from "./diagnosis/routes.js";
 import { mandiRouter } from "./mandi/routes.js";
 import type { MandiRepository } from "./mandi/types.js";
@@ -15,6 +16,8 @@ export interface AppOptions {
   rateLimitPerMinute?: number;
   /** Null when the AI key or Supabase settings are missing; the endpoints then answer 503. */
   diagnosis?: DiagnosisDeps | null;
+  /** Null when Supabase settings are missing; the endpoints then answer 503. */
+  alerts?: AlertDeps | null;
 }
 
 export function createApp({
@@ -23,6 +26,7 @@ export function createApp({
   corsOrigins,
   rateLimitPerMinute = 120,
   diagnosis = null,
+  alerts = null,
 }: AppOptions) {
   const app = express();
 
@@ -33,7 +37,7 @@ export function createApp({
   app.use(
     cors({
       origin: corsOrigins.length ? corsOrigins : false,
-      methods: ["GET", "POST", "DELETE"],
+      methods: ["GET", "POST", "PATCH", "DELETE"],
       allowedHeaders: ["Authorization", "Content-Type"],
       maxAge: 86_400,
     }),
@@ -77,6 +81,7 @@ export function createApp({
     }),
     diagnosisRouter(diagnosis),
   );
+  app.use("/api/alerts", alertRouter(alerts));
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });

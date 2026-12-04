@@ -117,10 +117,49 @@ describe.skipIf(!url)("Postgres repository", () => {
   it("records a failed ingestion run without touching prices", async () => {
     await expect(
       ingest({ pool, states: [STATE], fetchRecords: async () => Promise.reject(new Error("API down")), log }),
-    ).rejects.toThrow("API down");
+    ).rejects.toThrow("every state failed");
     const { rows } = await pool.query(
       "SELECT status, error FROM ingestion_runs ORDER BY id DESC LIMIT 1",
     );
-    expect(rows[0]).toEqual({ status: "failed", error: "API down" });
+    expect(rows[0]).toEqual({ status: "failed", error: "every state failed: Madhya Pradesh: API down" });
+  });
+
+  it("ranks mandis by their latest price for a crop", async () => {
+    const best = await repo.bestMandis({ state: STATE, commodity: "wheat", district: "indore", days: 7, limit: 10 });
+    expect(best).toMatchObject({ commodity: "Wheat", latestDate: "2026-12-01", markets: 2, stateAverage: 2600 });
+    expect(best.items.map((i) => [i.market, i.modalPrice, i.date, i.changePct])).toEqual([
+      ["Bhopal", 2700, "2026-12-01", 0],
+      ["Indore", 2500, "2026-12-01", 0],
+    ]);
+    expect(best.bestInDistrict?.market).toBe("Indore");
+
+    const limited = await repo.bestMandis({ state: STATE, commodity: "Wheat", days: 7, limit: 1 });
+    expect(limited.items).toHaveLength(1);
+    expect(limited.markets).toBe(2);
+    expect(limited.bestInDistrict).toBeNull();
+
+    expect((await repo.bestMandis({ state: STATE, commodity: "Saffron", days: 7, limit: 10 })).items).toEqual([]);
+  });
+
+  it("keeps the states that worked when one state fails, and deletes old prices", async () => {
+    await pool.query(
+      `INSERT INTO mandi_prices (arrival_date, state, district, market, commodity, min_price, max_price, modal_price)
+       VALUES ('2020-01-01', $1, 'Old', 'Old Mandi', 'Wheat', 1, 1, 1)`,
+      [STATE],
+    );
+    const result = await ingest({
+      pool,
+      states: [STATE, "Atlantis"],
+      retentionDays: 365,
+      log,
+      fetchRecords: async (state) => (state === "Atlantis" ? Promise.reject(new Error("API down")) : fixture()),
+    });
+    expect(result).toMatchObject({ failedStates: 1, deleted: 1 });
+    const { rows } = await pool.query("SELECT status, error FROM ingestion_runs ORDER BY id DESC LIMIT 1");
+    expect(rows[0]).toEqual({ status: "succeeded", error: "partial: Atlantis: API down" });
+
+    await expect(
+      ingest({ pool, states: ["Atlantis"], log, fetchRecords: async () => Promise.reject(new Error("API down")) }),
+    ).rejects.toThrow("every state failed");
   });
 });

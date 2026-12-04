@@ -79,14 +79,39 @@ async function get<T>(path: string, params: Params = {}, signal?: AbortSignal): 
   return response.json() as Promise<T>;
 }
 
+export interface BestMandiItem {
+  market: string;
+  district: string;
+  date: string;
+  modalPrice: number;
+  minPrice: number;
+  maxPrice: number;
+  changePct: number | null;
+}
+
+export interface BestMandiResult {
+  commodity: string | null;
+  latestDate: string | null;
+  markets: number;
+  stateAverage: number | null;
+  items: BestMandiItem[];
+  bestInDistrict: BestMandiItem | null;
+}
+
+/** State shown before the farmer picks one; matches the server's DEFAULT_STATE. */
+export const DEFAULT_STATE = "Madhya Pradesh";
+
 export const mandiApi = {
   prices: (
-    params: { district?: string; commodity?: string; search?: string; limit: number; offset: number },
+    params: { state: string; district?: string; commodity?: string; search?: string; limit: number; offset: number },
     signal?: AbortSignal,
   ) => get<PricePage>("/api/mandi/prices", params, signal),
-  trend: (params: { district?: string; commodity?: string; days: number }, signal?: AbortSignal) =>
+  trend: (params: { state: string; district?: string; commodity?: string; days: number }, signal?: AbortSignal) =>
     get<TrendResult>("/api/mandi/trend", params, signal),
-  summary: (params: { district?: string }, signal?: AbortSignal) =>
+  summary: (params: { state: string; district?: string }, signal?: AbortSignal) =>
     get<Summary>("/api/mandi/summary", params, signal),
-  filters: (signal?: AbortSignal) => get<FilterOptions>("/api/mandi/filters", {}, signal),
+  filters: (params: { state: string }, signal?: AbortSignal) =>
+    get<FilterOptions>("/api/mandi/filters", params, signal),
+  best: (params: { state: string; commodity: string; district?: string }, signal?: AbortSignal) =>
+    get<BestMandiResult>("/api/mandi/best", params, signal),
 };

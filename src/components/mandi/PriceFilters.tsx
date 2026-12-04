@@ -10,6 +10,8 @@ import {
 import { useMandiFilters } from "@/hooks/useMandi";
 
 interface PriceFiltersProps {
+  state: string;
+  setState: (value: string) => void;
   selectedDistrict: string;
   setSelectedDistrict: (value: string) => void;
   selectedCrop: string;
@@ -19,6 +21,8 @@ interface PriceFiltersProps {
 }
 
 export function PriceFilters({
+  state,
+  setState,
   selectedDistrict,
   setSelectedDistrict,
   selectedCrop,
@@ -26,7 +30,8 @@ export function PriceFilters({
   search,
   setSearch,
 }: PriceFiltersProps) {
-  const { data, isLoading } = useMandiFilters();
+  const { data, isLoading } = useMandiFilters(state);
+  const states = data?.states.length ? data.states : [state];
   const districts = data?.districts ?? [];
   const crops = data?.commodities ?? [];
 
@@ -37,7 +42,20 @@ export function PriceFilters({
         <h3 className="font-semibold text-foreground">Filter Prices</h3>
       </div>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Select value={state} onValueChange={setState}>
+          <SelectTrigger className="bg-background" aria-label="State">
+            <SelectValue placeholder="Select State" />
+          </SelectTrigger>
+          <SelectContent>
+            {states.map((name) => (
+              <SelectItem key={name} value={name}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input

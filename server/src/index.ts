@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
+import { createAlertRepository } from "./alerts/repository.js";
 import { createSupabaseVerifier } from "./auth/supabase.js";
 import { createDiagnoser, geminiGenerateJson } from "./diagnosis/gemini.js";
 import { createDiagnosisRepository } from "./diagnosis/repository.js";
@@ -21,6 +22,11 @@ if (diagnosisReady) {
   console.warn("Disease detection is off: set GEMINI_API_KEY, SUPABASE_URL and SUPABASE_ANON_KEY to enable it.");
 }
 
+const verifyToken =
+  config.SUPABASE_URL && config.SUPABASE_ANON_KEY
+    ? createSupabaseVerifier({ url: config.SUPABASE_URL, anonKey: config.SUPABASE_ANON_KEY })
+    : null;
+
 const app = createApp({
   repo: createMandiRepository(pool),
   defaultState: config.DEFAULT_STATE,
@@ -37,9 +43,12 @@ const app = createApp({
               : undefined,
           ),
         }),
-        verifyToken: createSupabaseVerifier({ url: config.SUPABASE_URL!, anonKey: config.SUPABASE_ANON_KEY! }),
+        verifyToken: verifyToken!,
         dailyLimit: config.DIAGNOSIS_DAILY_LIMIT,
       }
+    : null,
+  alerts: verifyToken
+    ? { repo: createAlertRepository(pool), verifyToken, defaultState: config.DEFAULT_STATE }
     : null,
 });
 
