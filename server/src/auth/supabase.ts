@@ -58,12 +58,12 @@ declare module "express-serve-static-core" {
 }
 
 /** Rejects requests without a valid `Authorization: Bearer <supabase access token>`. */
-export function requireUser(verify: VerifyToken): RequestHandler {
+export function requireUser(verify: VerifyToken, message = "Please log in to continue."): RequestHandler {
   return async (req, res, next) => {
     const match = /^Bearer (.+)$/.exec(req.get("authorization") ?? "");
     const user = match ? await verify(match[1]!) : null;
     if (!user) {
-      res.status(401).json({ error: "Please log in to use disease detection." });
+      res.status(401).json({ error: message });
       return;
     }
     req.user = user;

@@ -37,7 +37,7 @@ export function alertRouter(deps: AlertDeps | null) {
   }
   const maxPerUser = deps.maxPerUser ?? 10;
 
-  router.use(requireUser(deps.verifyToken));
+  router.use(requireUser(deps.verifyToken, "Please log in to manage price alerts."));
   router.use(express.json({ limit: "10kb" }));
   router.use((_req, res, next) => {
     res.set("Cache-Control", "private, no-store");

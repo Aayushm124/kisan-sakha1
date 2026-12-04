@@ -44,7 +44,7 @@ export function diagnosisRouter(deps: DiagnosisDeps | null) {
     return router;
   }
 
-  router.use(requireUser(deps.verifyToken));
+  router.use(requireUser(deps.verifyToken, "Please log in to use disease detection."));
   router.use((_req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     next();
