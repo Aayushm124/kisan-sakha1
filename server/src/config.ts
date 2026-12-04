@@ -41,9 +41,10 @@ const envSchema = z.object({
    */
   GEMINI_PROXY_URL: z.string().url().optional(),
   GEMINI_PROXY_TOKEN: z.string().min(16).optional(),
-  /** Supabase project the frontend signs users in with; used to check their tokens. */
-  SUPABASE_URL: z.string().url().optional(),
-  SUPABASE_ANON_KEY: z.string().optional(),
+  /** Signs access tokens. Accounts, alerts, scans and selling are off without it. */
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters").optional(),
+  /** Proxy hops in front of the app: Vercel's /backend rewrite + Render's router. */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(2),
   DIAGNOSIS_DAILY_LIMIT: z.coerce.number().int().min(1).default(15),
   /** Price-alert emails, sent by the ingestion job. Any SMTP server works. */
   SMTP_URL: z.string().optional(),

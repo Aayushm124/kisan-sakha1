@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, Leaf } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/useSession";
-import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/auth/authContext";
 const navItems = [
   { name: "Home", href: "/" },
   { name: "Marketplace", href: "/marketplace" },
@@ -17,7 +17,7 @@ const navItems = [
 export function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const { user } = useSession();
-  const logOut = () => supabase.auth.signOut();
+  const { logout: logOut } = useAuth();
 
   return (
     <motion.nav
