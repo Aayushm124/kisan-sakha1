@@ -8,8 +8,9 @@ export interface DiagnoseInput {
 }
 
 export interface Diagnoser {
-  readonly model: string;
-  diagnose(input: DiagnoseInput): Promise<DiagnosisResult>;
+  /** Models tried in order: the main model first, then fallbacks. */
+  readonly models: readonly string[];
+  diagnose(input: DiagnoseInput): Promise<{ result: DiagnosisResult; model: string }>;
 }
 
 /** The model answered, but not with something we can show a farmer. */
@@ -110,22 +111,74 @@ function isBusy(error: unknown) {
   return status === 429 || status === 503 || /RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded/i.test(message);
 }
 
-export function createDiagnoser(options: { model: string; generate: GenerateJson }): Diagnoser {
+/** A model that is missing for this key (404) is worth skipping, like a busy one. */
+function isMissingModel(error: unknown) {
+  return (error as { status?: number }).status === 404;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export interface DiagnoserOptions {
+  /** Main model, then fallbacks with their own free-tier quota. */
+  models: readonly string[];
+  generate: GenerateJson;
+  /** Pause before retrying the same model after a busy answer. */
+  retryDelayMs?: number;
+  log?: (message: string) => void;
+}
+
+export function createDiagnoser({ models, generate, retryDelayMs = 2000, log = console.warn }: DiagnoserOptions): Diagnoser {
+  if (!models.length) throw new Error("createDiagnoser needs at least one model");
+
+  /** Calls one model; a busy answer gets one retry after a short pause. */
+  async function callModel(model: string, input: DiagnoseInput) {
+    const request = {
+      model,
+      systemInstruction: SYSTEM_INSTRUCTION,
+      prompt: userPrompt(input),
+      imageBase64: input.imageJpeg.toString("base64"),
+      schema: diagnosisJsonSchema,
+    };
+    try {
+      return await generate(request);
+    } catch (error) {
+      if (!isBusy(error)) throw error;
+      log(`[diagnosis] ${model} busy (${describeProviderError(error).message}); retrying once`);
+      await sleep(retryDelayMs);
+      return generate(request);
+    }
+  }
+
   return {
-    model: options.model,
+    models,
     async diagnose(input) {
       let text: string | undefined;
-      try {
-        text = await options.generate({
-          model: options.model,
-          systemInstruction: SYSTEM_INSTRUCTION,
-          prompt: userPrompt(input),
-          imageBase64: input.imageJpeg.toString("base64"),
-          schema: diagnosisJsonSchema,
-        });
-      } catch (error) {
-        if (isBusy(error)) throw new DiagnosisBusyError("The AI service is busy. Please try again in a minute.");
-        const { status, message } = describeProviderError(error);
+      let usedModel: string | undefined;
+      let lastBusy: unknown;
+
+      for (const model of models) {
+        try {
+          text = await callModel(model, input);
+          usedModel = model;
+          break;
+        } catch (error) {
+          const { status, message } = describeProviderError(error);
+          if (isBusy(error) || isMissingModel(error)) {
+            log(`[diagnosis] ${model} unavailable (${status ?? "?"}: ${message}); trying the next model`);
+            lastBusy = error;
+            continue;
+          }
+          throw new DiagnosisProviderError(message, status);
+        }
+      }
+
+      if (!usedModel) {
+        const { status, message } = describeProviderError(lastBusy);
+        if (isBusy(lastBusy)) {
+          throw new DiagnosisBusyError(
+            `The AI service is busy or out of free quota right now (${message}). Please try again in a few minutes.`,
+          );
+        }
         throw new DiagnosisProviderError(message, status);
       }
 
@@ -141,7 +194,7 @@ export function createDiagnoser(options: { model: string; generate: GenerateJson
       if (!result.success) {
         throw new DiagnosisFailedError("The AI returned an incomplete answer. Please try again.");
       }
-      return result.data;
+      return { result: result.data, model: usedModel };
     },
   };
 }
