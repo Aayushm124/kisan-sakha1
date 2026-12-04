@@ -5,11 +5,12 @@
     "api/agmarknet.ts": {
       "maxDuration": 60
     },
-    "api/gemini/[...path].ts": {
+    "api/gemini.ts": {
       "maxDuration": 60
     }
   },
   "rewrites": [
+    { "source": "/api/gemini/:path*", "destination": "/api/gemini?path=:path*" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
