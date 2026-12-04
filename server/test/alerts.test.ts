@@ -2,7 +2,7 @@ import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { checkAlerts } from "../src/alerts/check.js";
-import { alertEmail } from "../src/alerts/email.js";
+import { alertEmail, relaySender } from "../src/alerts/email.js";
 import type { AlertRepository, PriceAlert, TriggeredAlert } from "../src/alerts/repository.js";
 import type { MandiRepository } from "../src/mandi/types.js";
 
@@ -185,5 +185,28 @@ describe("smtpSender", () => {
     await smtpSender("smtps://kisan%40gmail.com:app-pass@smtp.gmail.com:465")({ to: "a@b.in", subject: "s", text: "t", html: "h" });
     expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ from: "Kisan Sakha <kisan@gmail.com>", to: "a@b.in" }));
     spy.mockRestore();
+  });
+});
+
+describe("relaySender", () => {
+  const message = { to: "asha@example.in", subject: "Hi", text: "t", html: "<p>t</p>" };
+
+  it("POSTs the message with the proxy token", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const send = relaySender("https://relay.example/api/send-email", "token-0123456789abcdef", (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return new Response(JSON.stringify({ sent: true }), { status: 200 });
+    }) as unknown as typeof fetch);
+    await send(message);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe("https://relay.example/api/send-email");
+    expect((calls[0]!.init.headers as Record<string, string>)["x-proxy-token"]).toBe("token-0123456789abcdef");
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual(message);
+  });
+
+  it("throws with the relay's status when it refuses", async () => {
+    const send = relaySender("https://relay.example/api/send-email", "token-0123456789abcdef", (async () =>
+      new Response('{"error":"Unauthorized"}', { status: 401 })) as unknown as typeof fetch);
+    await expect(send(message)).rejects.toThrow(/401.*Unauthorized/);
   });
 });

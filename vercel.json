@@ -9,6 +9,9 @@
     },
     "api/gemini.ts": {
       "maxDuration": 60
+    },
+    "api/send-email.ts": {
+      "maxDuration": 30
     }
   },
   "rewrites": [

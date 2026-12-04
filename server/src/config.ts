@@ -50,6 +50,13 @@ const envSchema = z.object({
   SMTP_URL: z.string().optional(),
   /** Defaults to the SMTP login address, which Gmail requires anyway. */
   MAIL_FROM: z.string().optional(),
+  /**
+   * The api/send-email Vercel function. When set, the API sends mail through it
+   * instead of SMTP_URL, because Render's free plan blocks SMTP ports.
+   */
+  MAIL_RELAY_URL: z.string().url().optional(),
+  /** Token for MAIL_RELAY_URL; falls back to GEMINI_PROXY_TOKEN (same Vercel project). */
+  MAIL_RELAY_TOKEN: z.string().min(16).optional(),
   SITE_URL: z.string().url().default("https://kisan-sakha1.vercel.app"),
   /** States to ingest. Empty means every state. */
   INGEST_STATES: csv,
