@@ -71,3 +71,16 @@ jobs:
           echo "listings -> $(echo "$body" | head -c 250)"
           echo "$body" | grep -q '"items":\[' || { echo "::error::marketplace API is not answering"; exit 1; }
           if echo "$body" | grep -q '"phone":"[0-9]'; then echo "::error::a phone number leaked into public browse"; exit 1; fi
+
+      - name: Accounts work through the site's /backend proxy
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "$SITE/backend/mandi/filters")
+          echo "mandi via /backend -> $code"; [ "$code" = 200 ]
+          me=$(curl -s "$SITE/backend/auth/me")
+          echo "auth/me without login -> $me"; echo "$me" | grep -q "log in"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SITE/backend/auth/refresh")
+          echo "refresh without CSRF header -> $code"; [ "$code" = 403 ]
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "X-Requested-With: smoke" "$SITE/backend/auth/refresh")
+          echo "refresh without cookie -> $code"; [ "$code" = 401 ]
+          login=$(curl -s -X POST -H "content-type: application/json" -d '{"email":"nobody@example.invalid","password":"wrong1234"}' "$SITE/backend/auth/login")
+          echo "login with unknown account -> $login"; echo "$login" | grep -q "Wrong email or password"

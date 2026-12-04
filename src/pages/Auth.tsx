@@ -3,48 +3,22 @@ import { nextPath } from "@/lib/authRedirect";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Leaf, Tractor, ShoppingBag, ArrowLeft } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/hooks/useSession";
 import { Button } from "@/components/ui/button";
 import { RoleSelection } from "@/components/auth/RoleSelection";
 import { AuthForm } from "@/components/auth/AuthForm";
-import type { User, Session } from "@supabase/supabase-js";
 
 export type UserRole = "farmer" | "consumer";
 
 export default function Auth() {
   const navigate = useNavigate();
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const { user, loading: isLoading } = useSession();
   const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
 
+  // Already signed in (or just signed in): go where the visitor was heading.
   useEffect(() => {
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        
-        // Redirect to home if logged in
-        if (session?.user) {
-          navigate(nextPath());
-        }
-      }
-    );
-
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setIsLoading(false);
-      
-      if (session?.user) {
-        navigate(nextPath());
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, [navigate]);
+    if (user) navigate(nextPath(), { replace: true });
+  }, [user, navigate]);
 
   if (isLoading) {
     return (

@@ -1,6 +1,5 @@
-/** Typed client for the Kisan Sakha API in server/. Shapes mirror server/src/mandi/types.ts. */
-
-export const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
+/** Typed client for the mandi endpoints. Shapes mirror server/src/mandi/types.ts. */
+import { apiFetch } from "./apiClient";
 
 export interface PriceItem {
   id: string;
@@ -55,30 +54,19 @@ export interface FilterOptions {
   commodities: string[];
 }
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
+export { ApiError } from "./apiClient";
 
 type Params = Record<string, string | number | undefined>;
 
 async function get<T>(path: string, params: Params = {}, signal?: AbortSignal): Promise<T> {
-  const url = new URL(`${API_URL}${path}`);
+  const url = new URL(path, "http://placeholder");
   for (const [key, value] of Object.entries(params)) {
     // "all" means "no filter" for dropdowns, except variety, where it asks for every variety averaged.
     if (value !== undefined && value !== "" && (value !== "all" || key === "variety")) {
       url.searchParams.set(key, String(value));
     }
   }
-  const response = await fetch(url, { signal });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new ApiError(body.error ?? `Request failed (${response.status})`, response.status);
-  }
+  const response = await apiFetch(`${url.pathname}${url.search}`, { signal });
   return response.json() as Promise<T>;
 }
 
@@ -111,13 +99,13 @@ export const mandiApi = {
   prices: (
     params: { state: string; district?: string; commodity?: string; search?: string; limit: number; offset: number },
     signal?: AbortSignal,
-  ) => get<PricePage>("/api/mandi/prices", params, signal),
+  ) => get<PricePage>("/mandi/prices", params, signal),
   trend: (params: { state: string; district?: string; commodity?: string; days: number }, signal?: AbortSignal) =>
-    get<TrendResult>("/api/mandi/trend", params, signal),
+    get<TrendResult>("/mandi/trend", params, signal),
   summary: (params: { state: string; district?: string }, signal?: AbortSignal) =>
-    get<Summary>("/api/mandi/summary", params, signal),
+    get<Summary>("/mandi/summary", params, signal),
   filters: (params: { state: string }, signal?: AbortSignal) =>
-    get<FilterOptions>("/api/mandi/filters", params, signal),
+    get<FilterOptions>("/mandi/filters", params, signal),
   best: (params: { state: string; commodity: string; district?: string; variety?: string }, signal?: AbortSignal) =>
-    get<BestMandiResult>("/api/mandi/best", params, signal),
+    get<BestMandiResult>("/mandi/best", params, signal),
 };

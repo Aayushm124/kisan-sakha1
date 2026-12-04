@@ -1,6 +1,5 @@
 /** Client for /api/diagnoses. Shapes mirror server/src/diagnosis. */
-import { supabase } from "@/integrations/supabase/client";
-import { API_URL, ApiError } from "./mandiApi";
+import { apiFetch } from "./apiClient";
 
 export type Cause =
   | "fungal"
@@ -40,24 +39,8 @@ export interface Diagnosis {
   result: DiagnosisResult;
 }
 
-async function authHeader(): Promise<Record<string, string>> {
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new ApiError("Please log in to use disease detection.", 401);
-  return { Authorization: `Bearer ${token}` };
-}
-
-async function request(path: string, init: RequestInit = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: { ...(init.headers ?? {}), ...(await authHeader()) },
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new ApiError(body.error ?? `Request failed (${response.status})`, response.status);
-  }
-  return response;
-}
+const LOGIN = "Please log in to use disease detection.";
+const request = (path: string, init: RequestInit = {}) => apiFetch(path, init, "required", LOGIN);
 
 export const diagnosisApi = {
   async create(input: { photo: Blob; cropHint?: string; language: "en" | "hi" }): Promise<Diagnosis> {
@@ -65,20 +48,20 @@ export const diagnosisApi = {
     form.append("photo", input.photo, "crop.jpg");
     form.append("language", input.language);
     if (input.cropHint) form.append("cropHint", input.cropHint);
-    return (await request("/api/diagnoses", { method: "POST", body: form })).json();
+    return (await request("/diagnoses", { method: "POST", body: form })).json();
   },
 
   async list(): Promise<Diagnosis[]> {
-    return (await (await request("/api/diagnoses?limit=20")).json()).items;
+    return (await (await request("/diagnoses?limit=20")).json()).items;
   },
 
   async remove(id: string): Promise<void> {
-    await request(`/api/diagnoses/${id}`, { method: "DELETE" });
+    await request(`/diagnoses/${id}`, { method: "DELETE" });
   },
 
   /** Images need the auth header, so fetch them as blobs and show them via object URLs. */
   async imageUrl(id: string, size: "full" | "thumb"): Promise<string> {
-    const blob = await (await request(`/api/diagnoses/${id}/image?size=${size}`)).blob();
+    const blob = await (await request(`/diagnoses/${id}/image?size=${size}`)).blob();
     return URL.createObjectURL(blob);
   },
 };
