@@ -29,3 +29,9 @@ export function timeAgo(isoTimestamp: string, now = Date.now()) {
   }
   return "just now";
 }
+
+/** "Today", "Yesterday", "5 days ago" for a listing's posting time. */
+export function postedAgo(iso: string, now = Date.now()) {
+  const days = Math.floor((now - new Date(iso).getTime()) / 86_400_000);
+  return days <= 0 ? "Today" : days === 1 ? "Yesterday" : `${days} days ago`;
+}

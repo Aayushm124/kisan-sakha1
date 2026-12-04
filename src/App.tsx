@@ -7,7 +7,7 @@ import Index from "./pages/Index";
 import MandiPrices from "./pages/MandiPrices";
 import DiseaseDetection from "./pages/DiseaseDetection";
 import Marketplace from "./pages/Marketplace";
-import ProductDetail from "./pages/ProductDetail";
+import ListingDetail from "./pages/ListingDetail";
 import Auth from "./pages/Auth";
 import HowItWorks from "./pages/HowItWorks";
 import NotFound from "./pages/NotFound";
@@ -27,7 +27,7 @@ const App = () => (
           <Route path="/mandi-prices" element={<MandiPrices />} />
           <Route path="/disease-detection" element={<DiseaseDetection />} />
           <Route path="/marketplace" element={<Marketplace />} />
-          <Route path="/marketplace/:id" element={<ProductDetail />} />
+          <Route path="/marketplace/:id" element={<ListingDetail />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
