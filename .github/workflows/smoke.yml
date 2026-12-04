@@ -53,3 +53,14 @@ jobs:
           echo "diagnoses without login -> $body"
           echo "$body" | grep -q "Please log in"
           curl -s "$API/api/mandi/summary" | head -c 300; echo
+
+      - name: Best-mandi ranking and price alerts are live
+        run: |
+          best=$(curl -s --max-time 90 "$API/api/mandi/best?commodity=Wheat")
+          echo "best (Wheat, default state) -> $(echo "$best" | head -c 300)"
+          echo "$best" | grep -q '"items":\[{' || { echo "::error::best-mandi ranking returned no mandis"; exit 1; }
+          states=$(curl -s "$API/api/mandi/filters" | grep -o '"states":\[[^]]*\]')
+          echo "states -> $states"
+          alerts=$(curl -s "$API/api/alerts")
+          echo "alerts without login -> $alerts"
+          echo "$alerts" | grep -q "log in" || { echo "::error::alerts endpoint is not set up"; exit 1; }
