@@ -19,6 +19,8 @@ interface BestMandiProps {
 export function BestMandi({ state, district, crop }: BestMandiProps) {
   const { data: filters } = useMandiFilters(state);
   const [chosen, setChosen] = useState("");
+  // Empty = let the server pick the most-reported variety.
+  const [variety, setVariety] = useState("");
   useEffect(() => setChosen(""), [state]);
 
   const commodities = useMemo(() => filters?.commodities ?? [], [filters]);
@@ -26,7 +28,11 @@ export function BestMandi({ state, district, crop }: BestMandiProps) {
     chosen ||
     (crop !== "all" ? crop : (PREFERRED_CROPS.find((c) => commodities.includes(c)) ?? commodities[0] ?? ""));
 
-  const { data, isLoading, isError } = useBestMandis({ state, commodity, district });
+  useEffect(() => setVariety(""), [state, commodity]);
+
+  const { data, isLoading, isError } = useBestMandis({ state, commodity, district, variety: variety || undefined });
+  const varietyLabel = (v: string) => (v === "all" ? "All varieties" : v || "Unspecified variety");
+  const shownVariety = data?.variety ?? variety;
   const best = data?.items[0];
   const mine = data?.bestInDistrict;
   const gap = best && mine && best.market !== mine.market ? best.modalPrice - mine.modalPrice : 0;
@@ -43,18 +49,38 @@ export function BestMandi({ state, district, crop }: BestMandiProps) {
             </p>
           </div>
         </div>
-        <Select value={commodity} onValueChange={setChosen} disabled={!commodities.length}>
-          <SelectTrigger className="sm:w-48 bg-background" aria-label="Crop to sell">
-            <SelectValue placeholder="Choose crop" />
-          </SelectTrigger>
-          <SelectContent>
-            {commodities.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Select value={commodity} onValueChange={setChosen} disabled={!commodities.length}>
+            <SelectTrigger className="sm:w-44 bg-background" aria-label="Crop to sell">
+              <SelectValue placeholder="Choose crop" />
+            </SelectTrigger>
+            <SelectContent>
+              {commodities.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            // Radix Select cannot hold an empty value, so the unspecified variety travels as a placeholder key.
+            value={shownVariety === "" ? "__none__" : (shownVariety ?? undefined)}
+            onValueChange={(v) => setVariety(v === "__none__" ? "" : v)}
+            disabled={!data?.varieties.length}
+          >
+            <SelectTrigger className="sm:w-44 bg-background" aria-label="Variety">
+              <SelectValue placeholder="Variety" />
+            </SelectTrigger>
+            <SelectContent>
+              {data?.varieties.map((v) => (
+                <SelectItem key={v.variety || "__none__"} value={v.variety || "__none__"}>
+                  {varietyLabel(v.variety)} ({v.markets})
+                </SelectItem>
+              ))}
+              <SelectItem value="all">All varieties, averaged</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {isLoading && <Skeleton className="h-64 w-full" />}
@@ -111,7 +137,10 @@ export function BestMandi({ state, district, crop }: BestMandiProps) {
             })}
           </ol>
           <p className="text-xs text-muted-foreground">
-            Modal price in ₹/quintal, averaged across varieties. Change is against that mandi's previous report.
+            {data.variety === "all"
+              ? "All varieties averaged per mandi, so premium varieties pull prices up."
+              : `Comparing ${varietyLabel(data.variety ?? "")} only, so prices are like for like.`}{" "}
+            Modal price in ₹/quintal; change is against that mandi's previous report.
           </p>
         </div>
       )}
