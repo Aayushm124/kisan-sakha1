@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { ZodError } from "zod";
 import { alertRouter, type AlertDeps } from "./alerts/routes.js";
 import { diagnosisRouter, type DiagnosisDeps } from "./diagnosis/routes.js";
+import { listingRouter, type ListingDeps } from "./listings/routes.js";
 import { mandiRouter } from "./mandi/routes.js";
 import type { MandiRepository } from "./mandi/types.js";
 
@@ -18,6 +19,8 @@ export interface AppOptions {
   diagnosis?: DiagnosisDeps | null;
   /** Null when Supabase settings are missing; the endpoints then answer 503. */
   alerts?: AlertDeps | null;
+  /** Null when Supabase settings are missing; the endpoints then answer 503. */
+  listings?: ListingDeps | null;
 }
 
 export function createApp({
@@ -27,6 +30,7 @@ export function createApp({
   rateLimitPerMinute = 120,
   diagnosis = null,
   alerts = null,
+  listings = null,
 }: AppOptions) {
   const app = express();
 
@@ -82,6 +86,18 @@ export function createApp({
     diagnosisRouter(diagnosis),
   );
   app.use("/api/alerts", alertRouter(alerts));
+  app.use(
+    "/api/listings",
+    rateLimit({
+      windowMs: 60_000,
+      limit: 20,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      skip: (req) => req.method === "GET",
+      message: { error: "Too many changes at once. Please wait a minute." },
+    }),
+    listingRouter(listings),
+  );
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });

@@ -70,3 +70,18 @@ export function requireUser(verify: VerifyToken, message = "Please log in to con
     next();
   };
 }
+
+/** Sets req.user when a valid token is sent, but lets anonymous requests through. */
+export function optionalUser(verify: VerifyToken): RequestHandler {
+  return async (req, _res, next) => {
+    const match = /^Bearer (.+)$/.exec(req.get("authorization") ?? "");
+    if (match) {
+      try {
+        req.user = (await verify(match[1]!)) ?? undefined;
+      } catch {
+        // Supabase unreachable: treat the visitor as signed out rather than failing a public page.
+      }
+    }
+    next();
+  };
+}

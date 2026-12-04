@@ -64,3 +64,10 @@ jobs:
           alerts=$(curl -s "$API/api/alerts")
           echo "alerts without login -> $alerts"
           echo "$alerts" | grep -q "manage price alerts" || { echo "::error::alerts endpoint is not set up"; exit 1; }
+
+      - name: Marketplace is live
+        run: |
+          body=$(curl -s --max-time 90 "$API/api/listings?limit=3")
+          echo "listings -> $(echo "$body" | head -c 250)"
+          echo "$body" | grep -q '"items":\[' || { echo "::error::marketplace API is not answering"; exit 1; }
+          if echo "$body" | grep -q '"phone":"[0-9]'; then echo "::error::a phone number leaked into public browse"; exit 1; fi

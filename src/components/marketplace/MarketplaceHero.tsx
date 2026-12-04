@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ShoppingBasket, Users, Leaf } from "lucide-react";
+import { ShoppingBasket, PhoneCall, BadgeIndianRupee, Leaf } from "lucide-react";
 
 export function MarketplaceHero() {
   return (
@@ -15,29 +15,28 @@ export function MarketplaceHero() {
             <ShoppingBasket className="w-4 h-4 text-accent" />
             <span className="text-sm font-medium">Direct from Farms</span>
           </div>
-          
+
           <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-bold text-foreground mb-6">
-            Farm Fresh{" "}
-            <span className="text-gradient-hero">Marketplace</span>
+            Farm Fresh <span className="text-gradient-hero">Marketplace</span>
           </h1>
-          
+
           <p className="text-lg md:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-            Buy directly from farmers. Fresh produce, fair prices, zero middlemen. 
-            Support local agriculture while getting the best quality.
+            Farmers list their produce for free. Buyers contact them directly by phone or WhatsApp, with no
+            middlemen and no commission.
           </p>
 
           <div className="flex flex-wrap justify-center gap-6 text-sm text-muted-foreground">
             <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-primary" />
-              <span>500+ Farmers</span>
+              <BadgeIndianRupee className="w-4 h-4 text-primary" />
+              <span>Free to list</span>
             </div>
             <div className="flex items-center gap-2">
-              <ShoppingBasket className="w-4 h-4 text-primary" />
-              <span>1000+ Products</span>
+              <PhoneCall className="w-4 h-4 text-primary" />
+              <span>Talk to the seller directly</span>
             </div>
             <div className="flex items-center gap-2">
               <Leaf className="w-4 h-4 text-primary" />
-              <span>100% Fresh</span>
+              <span>Grains, pulses, vegetables, fruits and more</span>
             </div>
           </div>
         </motion.div>

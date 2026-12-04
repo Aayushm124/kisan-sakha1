@@ -1,6 +1,6 @@
 # Kisan Sakha
 
-A farmer advisory web app. Farmers photograph a sick crop and get an **AI diagnosis with treatment advice** in English or Hindi, check daily wholesale **mandi prices** from government data across 8 states, find the **best mandi to sell at**, set **price alerts** by email, browse a produce marketplace, and sign up as a farmer or consumer.
+A farmer advisory web app. Farmers photograph a sick crop and get an **AI diagnosis with treatment advice** in English or Hindi, check daily wholesale **mandi prices** from government data across 8 states, find the **best mandi to sell at**, set **price alerts** by email, list and buy produce on a marketplace, and sign up as a farmer or consumer.
 
 **Live:** https://kisan-sakha1.vercel.app
 
@@ -71,6 +71,19 @@ Signed-in users create alerts like "Soyabean above ₹4,800 in Indore" (`/api/al
 
 The import covers 8 states by default (configurable). One state failing doesn't drop the others, and prices older than 180 days are deleted so the free 1 GB database never fills up.
 
+## Marketplace
+
+Signed-in users list produce (crop, variety, quantity, price per unit, location, optional photo) for free; anyone can browse, search, filter by category and state, and sort by price. Buyers contact sellers directly by call or WhatsApp. **The seller's phone number is only returned to signed-in visitors**, so it can't be scraped from public pages. Only the seller can edit, mark sold or delete a listing (every write is scoped to `seller_id`). Photos go through the same sharp pipeline as the Crop Doctor (GPS stripped, resized). Limits: 20 listings for sale and 10 new listings a day per seller.
+
+Six **sample listings** ship with the database so the page isn't empty before real sellers arrive. They're labelled "Sample" on every card and page, have no seller or phone, and real listings always appear before them. There are no ratings, reviews or sales counts: the marketplace shows only what sellers actually posted.
+
+| Endpoint | Does |
+| --- | --- |
+| `GET /api/listings?category&state&search&sort&limit&offset` | Browse (public) |
+| `GET /api/listings/:id` · `/:id/image` | One listing (phone only when signed in) · its photo |
+| `POST /api/listings` (multipart) · `PATCH` · `DELETE /api/listings/:id` | Post, edit / mark sold, delete (seller only) |
+| `GET /api/listings/mine` | The signed-in seller's listings |
+
 ## Run it locally
 
 You need Node.js 20+ and a PostgreSQL database. A local Postgres works, or use a free Supabase project.
@@ -111,5 +124,4 @@ CI runs lint, type-checks and the build for the frontend. For the API, it runs t
 ## Roadmap
 
 - [ ] Price alerts on WhatsApp as well as email
-- [ ] Move marketplace listings from `src/data/products.ts` into Postgres so farmers can post produce
 - [ ] Hindi language support
