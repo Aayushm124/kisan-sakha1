@@ -5,11 +5,14 @@
  * Render's Singapore region ("User location is not supported for the API
  * use"). The API server sends its Gemini calls through here instead.
  *
+ * The SDK calls /api/gemini/<version>/models/<model>:generateContent; vercel.json
+ * rewrites that to /api/gemini?path=<version>/models/<model>:generateContent.
+ *
  * Forwards only POST .../models/<model>:generateContent, only the headers
  * Gemini needs, and only for callers holding the proxy token. The Gemini API
  * key travels in the caller's x-goog-api-key header; it is never stored here.
  */
-import { hasValidProxyToken } from "../_proxyAuth";
+import { hasValidProxyToken } from "./_proxyAuth";
 
 const UPSTREAM = "https://generativelanguage.googleapis.com";
 const ALLOWED_PATH = /^\/(v1|v1beta)\/models\/[A-Za-z0-9.-]+:generateContent$/;
@@ -21,7 +24,9 @@ export async function POST(request: Request) {
     return Response.json({ error: { message: "Unauthorized" } }, { status: 401 });
   }
 
-  const path = new URL(request.url).pathname.replace(/^\/api\/gemini/, "");
+  const url = new URL(request.url);
+  // Rewritten requests carry the path in ?path=; a direct call keeps it in the URL.
+  const path = "/" + (url.searchParams.get("path") ?? url.pathname.replace(/^\/api\/gemini\/?/, ""));
   if (!ALLOWED_PATH.test(path)) {
     return Response.json({ error: { message: "Not allowed" } }, { status: 403 });
   }

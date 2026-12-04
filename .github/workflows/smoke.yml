@@ -1,0 +1,55 @@
+name: Smoke test (live site)
+
+# Checks the deployed site from outside, after a deploy or by hand from the
+# Actions tab. It never sends real keys: the Gemini check uses a fake key, so
+# Google can only answer "invalid key" or "location not supported".
+on:
+  workflow_dispatch: {}
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      SITE: https://kisan-sakha1.vercel.app
+      API: https://kisan-sakha1.onrender.com
+    steps:
+      - name: Frontend pages load (SPA routing)
+        run: |
+          for path in / /mandi-prices /disease-detection; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE$path")
+            echo "$path -> $code"; [ "$code" = 200 ]
+          done
+
+      - name: Proxies exist and refuse requests without the token
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/agmarknet?limit=1")
+          echo "agmarknet without token -> $code"; [ "$code" = 401 ]
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{}' \
+            "$SITE/api/gemini/v1/models/gemini-3.8-flash:generateContent")
+          echo "gemini without token -> $code"; [ "$code" = 401 ]
+
+      - name: Gemini proxy reaches Google from Mumbai (fake key)
+        env:
+          TOKEN: ${{ secrets.AGMARKNET_PROXY_TOKEN }}
+        run: |
+          body=$(curl -s -X POST -H "content-type: application/json" -H "x-proxy-token: $TOKEN" \
+            -H "x-goog-api-key: AIzaNotARealKeyJustCheckingTheRoute000000" \
+            -d '{"contents":[{"parts":[{"text":"Reply with OK"}]}]}' \
+            "$SITE/api/gemini/v1/models/gemini-3.8-flash:generateContent")
+          echo "Google says: $(echo "$body" | tr -d '\n' | cut -c1-300)"
+          if echo "$body" | grep -q "User location is not supported"; then
+            echo "::error::Gemini rejects the proxy's location"; exit 1
+          fi
+          echo "$body" | grep -qiE "API key|API_KEY" || { echo "::error::Unexpected reply from the proxy"; exit 1; }
+
+      - name: API is up and disease detection is configured
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 "$API/health") && [ "$code" = 200 ] && break
+            echo "health -> $code (Render may be waking up)"; sleep 15
+          done
+          echo "health -> $code"; [ "$code" = 200 ]
+          body=$(curl -s "$API/api/diagnoses")
+          echo "diagnoses without login -> $body"
+          echo "$body" | grep -q "Please log in"
+          curl -s "$API/api/mandi/summary" | head -c 300; echo

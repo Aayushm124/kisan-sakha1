@@ -35,7 +35,7 @@ A farmer advisory web app. Farmers photograph a sick crop and get an **AI diagno
 1. **Browser** shrinks the photo to about 1280px before upload (a 5 MB camera photo becomes ~200 KB), which helps on slow connections.
 2. **Auth**: the API checks the user's Supabase access token with Supabase Auth, cached for 5 minutes.
 3. **Image**: `sharp` decodes the upload to prove it's a real image, fixes rotation, resizes it to 1024px plus a 256px thumbnail, and re-encodes it, which **strips EXIF and GPS location**.
-4. **AI**: Gemini (model configurable) gets the photo. Google rejects calls from some server regions (including Render Singapore), so they go through `api/gemini/[...path].ts`, a token-protected Vercel Function in Mumbai that only forwards `generateContent` requests. Each request carries a system prompt written for Indian smallholders and a **JSON Schema generated from the Zod schema**. Every reply is validated again with Zod before anyone sees it. Unclear photos, non-plant photos and low confidence are reported honestly.
+4. **AI**: Gemini (model configurable) gets the photo. Google rejects calls from some server regions (including Render Singapore), so they go through `api/gemini.ts`, a token-protected Vercel Function in Mumbai that only forwards `generateContent` requests. Each request carries a system prompt written for Indian smallholders and a **JSON Schema generated from the Zod schema**. Every reply is validated again with Zod before anyone sees it. Unclear photos, non-plant photos and low confidence are reported honestly.
 5. **Limits**: 15 scans per user per day (configurable) and 10 per IP per minute protect the free AI quota.
 
 | Endpoint (all need `Authorization: Bearer <supabase token>`) | Does |

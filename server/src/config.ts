@@ -31,7 +31,7 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-3.8-flash"),
   /**
-   * Optional proxy for Gemini calls (api/gemini/[...path].ts on Vercel, Mumbai).
+   * Optional proxy for Gemini calls (api/gemini.ts on Vercel, Mumbai).
    * Gemini rejects some server regions, including Render Singapore.
    */
   GEMINI_PROXY_URL: z.string().url().optional(),
