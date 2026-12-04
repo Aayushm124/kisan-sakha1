@@ -27,6 +27,9 @@ jobs:
           code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{}' \
             "$SITE/api/gemini/v1/models/gemini-3.8-flash:generateContent")
           echo "gemini without token -> $code"; [ "$code" = 401 ]
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" \
+            -d '{"to":"a@b.in","subject":"x","text":"x","html":"x"}' "$SITE/api/send-email")
+          echo "send-email without token -> $code"; [ "$code" = 401 ]
 
       - name: Gemini proxy reaches Google from Mumbai (fake key)
         env:
