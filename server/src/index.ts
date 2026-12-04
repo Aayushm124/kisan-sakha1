@@ -3,6 +3,7 @@ import { loadConfig } from "./config.js";
 import { migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
 import { createAlertRepository } from "./alerts/repository.js";
+import { createListingRepository } from "./listings/repository.js";
 import { createSupabaseVerifier } from "./auth/supabase.js";
 import { createDiagnoser, geminiGenerateJson } from "./diagnosis/gemini.js";
 import { createDiagnosisRepository } from "./diagnosis/repository.js";
@@ -50,6 +51,7 @@ const app = createApp({
   alerts: verifyToken
     ? { repo: createAlertRepository(pool), verifyToken, defaultState: config.DEFAULT_STATE }
     : null,
+  listings: verifyToken ? { repo: createListingRepository(pool), verifyToken } : null,
 });
 
 const server = app.listen(config.PORT, () => {
