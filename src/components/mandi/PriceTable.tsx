@@ -18,18 +18,20 @@ import { TrendBadge } from "./TrendBadge";
 const PAGE_SIZE = 15;
 
 interface PriceTableProps {
+  state: string;
   selectedDistrict: string;
   selectedCrop: string;
   search: string;
 }
 
-export function PriceTable({ selectedDistrict, selectedCrop, search }: PriceTableProps) {
+export function PriceTable({ state, selectedDistrict, selectedCrop, search }: PriceTableProps) {
   const [page, setPage] = useState(0);
 
   // A new filter means a new result set; start again from its first page.
-  useEffect(() => setPage(0), [selectedDistrict, selectedCrop, search]);
+  useEffect(() => setPage(0), [state, selectedDistrict, selectedCrop, search]);
 
   const { data, isLoading, isError, error, isFetching, refetch } = useMandiPrices({
+    state,
     district: selectedDistrict,
     commodity: selectedCrop,
     search,

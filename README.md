@@ -1,6 +1,6 @@
 # Kisan Sakha
 
-A farmer advisory web app. Farmers photograph a sick crop and get an **AI diagnosis with treatment advice** in English or Hindi, check daily wholesale **mandi prices** from government data, browse a produce marketplace, and sign up as a farmer or consumer.
+A farmer advisory web app. Farmers photograph a sick crop and get an **AI diagnosis with treatment advice** in English or Hindi, check daily wholesale **mandi prices** from government data across 8 states, find the **best mandi to sell at**, set **price alerts** by email, browse a produce marketplace, and sign up as a farmer or consumer.
 
 **Live:** https://kisan-sakha1.vercel.app
 
@@ -60,9 +60,16 @@ A farmer advisory web app. Farmers photograph a sick crop and get an **AI diagno
 | `GET /api/mandi/prices?district&commodity&search&limit&offset` | Latest day's prices with % change per mandi, paginated |
 | `GET /api/mandi/trend?district&commodity&days=7` | Daily average modal price for the chosen (or top 4) crops |
 | `GET /api/mandi/summary?district` | Stat cards: 7-day average vs the previous 7 days |
-| `GET /api/mandi/filters` | Districts and crops seen in the last 30 days |
+| `GET /api/mandi/filters` | States, plus districts and crops seen in the last 30 days |
+| `GET /api/mandi/best?commodity&district&days=7` | Mandis ranked by their latest price for a crop, with the state average and the best in your district |
 
 Every endpoint also accepts `state` (default `Madhya Pradesh`). Prices are in ₹ per quintal.
+
+## Price alerts
+
+Signed-in users create alerts like "Soyabean above ₹4,800 in Indore" (`/api/alerts`: list, create, pause, delete; up to 10 per user). After every successful daily import, the job looks up each active alert's best mandi on the latest price date: the highest price for "above", the lowest for "below". It emails the matches over SMTP (any provider; e.g. Gmail with an app password) and records the price date, so **each alert emails at most once per price date**. Prices older than 3 days never trigger an email, and one failed email doesn't stop the rest.
+
+The import covers 8 states by default (configurable). One state failing doesn't drop the others, and prices older than 180 days are deleted so the free 1 GB database never fills up.
 
 ## Run it locally
 
@@ -99,10 +106,10 @@ CI runs lint, type-checks and the build for the frontend. For the API, it runs t
 
 - **Frontend:** Vercel. Set `VITE_SUPABASE_*` and `VITE_API_URL`.
 - **API:** any Docker host (Render, Railway, Fly.io) using `server/Dockerfile`. Set `DATABASE_URL`, `DATABASE_SSL=true` and `CORS_ORIGINS`. For disease detection also set `GEMINI_API_KEY` ([free key](https://aistudio.google.com/apikey)), `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Migrations run on start-up.
-- **Daily ingestion:** add the repository secrets `DATABASE_URL`, `DATA_GOV_API_KEY` and `AGMARKNET_PROXY_TOKEN`, and set the same `AGMARKNET_PROXY_TOKEN` in Vercel. The workflow `.github/workflows/ingest-mandi-prices.yml` runs at 19:15 IST, and you can also start it by hand from the Actions tab.
+- **Daily ingestion:** add the repository secrets `DATABASE_URL`, `DATA_GOV_API_KEY` and `AGMARKNET_PROXY_TOKEN`, and set the same `AGMARKNET_PROXY_TOKEN` in Vercel. For alert emails, also add `SMTP_URL` (e.g. `smtps://you%40gmail.com:APP_PASSWORD@smtp.gmail.com:465`). To change the states, add a repository variable `INGEST_STATES`. The workflow `.github/workflows/ingest-mandi-prices.yml` runs at 19:15 IST, and you can also start it by hand from the Actions tab.
 
 ## Roadmap
 
-- [ ] Price alerts by email or WhatsApp when a crop crosses a farmer's target price
+- [ ] Price alerts on WhatsApp as well as email
 - [ ] Move marketplace listings from `src/data/products.ts` into Postgres so farmers can post produce
 - [ ] Hindi language support

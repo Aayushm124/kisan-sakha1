@@ -18,12 +18,14 @@ const DAYS = 7;
 const LINE_COLOURS = ["hsl(145, 45%, 28%)", "hsl(38, 75%, 55%)", "hsl(200, 55%, 45%)", "hsl(25, 35%, 35%)"];
 
 interface PriceTrendChartProps {
+  state: string;
   selectedDistrict: string;
   selectedCrop: string;
 }
 
-export function PriceTrendChart({ selectedDistrict, selectedCrop }: PriceTrendChartProps) {
+export function PriceTrendChart({ state, selectedDistrict, selectedCrop }: PriceTrendChartProps) {
   const { data, isLoading, isError } = useMandiTrend({
+    state,
     district: selectedDistrict,
     commodity: selectedCrop,
     days: DAYS,
@@ -41,7 +43,7 @@ export function PriceTrendChart({ selectedDistrict, selectedCrop }: PriceTrendCh
   }, [data]);
 
   const commodities = data?.commodities ?? [];
-  const place = selectedDistrict === "all" ? "all reporting mandis" : `mandis in ${selectedDistrict}`;
+  const place = selectedDistrict === "all" ? `all reporting mandis in ${state}` : `mandis in ${selectedDistrict}`;
 
   return (
     <div className="bg-card rounded-xl shadow-card border border-border p-4 md:p-6 h-full">

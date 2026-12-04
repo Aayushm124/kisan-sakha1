@@ -28,7 +28,12 @@ jobs:
       # api/agmarknet.ts, a Vercel Function running in Mumbai.
       AGMARKNET_PROXY_URL: https://kisan-sakha1.vercel.app/api/agmarknet
       AGMARKNET_PROXY_TOKEN: ${{ secrets.AGMARKNET_PROXY_TOKEN }}
-      INGEST_STATES: ${{ vars.INGEST_STATES || 'Madhya Pradesh' }}
+      # Override with a repository variable INGEST_STATES (Settings → Secrets and variables → Actions).
+      INGEST_STATES: ${{ vars.INGEST_STATES || 'Madhya Pradesh,Maharashtra,Rajasthan,Uttar Pradesh,Gujarat,Punjab,Haryana,Karnataka' }}
+      RETENTION_DAYS: "180"
+      # Price-alert emails (optional). e.g. smtps://you%40gmail.com:APP_PASSWORD@smtp.gmail.com:465
+      SMTP_URL: ${{ secrets.SMTP_URL }}
+      MAIL_FROM: ${{ secrets.MAIL_FROM }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -4,8 +4,8 @@ import { useMandiSummary } from "@/hooks/useMandi";
 import { formatRupees, timeAgo } from "@/lib/format";
 import { TrendBadge } from "./TrendBadge";
 
-export function MandiStats({ district }: { district: string }) {
-  const { data, isLoading, isError } = useMandiSummary({ district });
+export function MandiStats({ state, district }: { state: string; district: string }) {
+  const { data, isLoading, isError } = useMandiSummary({ state, district });
 
   if (isLoading) {
     return (
