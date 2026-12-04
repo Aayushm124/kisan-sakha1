@@ -259,6 +259,8 @@ export function createMandiRepository(pool: pg.Pool): MandiRepository {
     async bestMandis(query: BestMandiQuery): Promise<BestMandiResult> {
       const empty: BestMandiResult = {
         commodity: null,
+        variety: null,
+        varieties: [],
         latestDate: null,
         markets: 0,
         stateAverage: null,
@@ -268,8 +270,28 @@ export function createMandiRepository(pool: pg.Pool): MandiRepository {
       const latest = await latestDate(query.state, undefined, query.commodity);
       if (!latest) return empty;
 
-      // One row per mandi per day (averaging varieties), then each mandi's latest
-      // day in the window and the day before it for the change column.
+      // Varieties of one crop can differ a lot in price (Sharbati vs ordinary wheat),
+      // so rank one variety at a time unless the caller asks for all of them.
+      const { rows: varietyRows } = await pool.query<{ variety: string; markets: number }>(
+        `SELECT variety, count(DISTINCT (market, district))::int AS markets
+           FROM mandi_prices
+          WHERE state = $1 AND lower(commodity) = lower($2)
+            AND arrival_date > $3::date - $4::int
+          GROUP BY variety
+          ORDER BY markets DESC, variety`,
+        [query.state, query.commodity, latest, query.days],
+      );
+      const varieties = varietyRows.map((row) => ({ variety: row.variety, markets: row.markets }));
+      const requested = query.variety?.trim();
+      const variety =
+        requested?.toLowerCase() === "all"
+          ? "all"
+          : (varieties.find((v) => v.variety.toLowerCase() === requested?.toLowerCase())?.variety ??
+            (requested ? null : (varieties[0]?.variety ?? null)));
+      if (variety === null) return { ...empty, commodity: query.commodity, latestDate: latest, varieties };
+
+      // One row per mandi per day (averaging varieties if "all"), then each mandi's
+      // latest day in the window and the day before it for the change column.
       const { rows } = await pool.query(
         `WITH daily AS (
            SELECT market, district, commodity, arrival_date,
@@ -277,6 +299,7 @@ export function createMandiRepository(pool: pg.Pool): MandiRepository {
              FROM mandi_prices
             WHERE state = $1 AND lower(commodity) = lower($2)
               AND arrival_date > $3::date - $4::int - 7
+              AND ($5::text IS NULL OR variety = $5)
             GROUP BY market, district, commodity, arrival_date
          ), ordered AS (
            SELECT *,
@@ -291,9 +314,9 @@ export function createMandiRepository(pool: pg.Pool): MandiRepository {
            FROM ordered
           WHERE rn = 1 AND arrival_date > $3::date - $4::int
           ORDER BY modal DESC, market`,
-        [query.state, query.commodity, latest, query.days],
+        [query.state, query.commodity, latest, query.days, variety === "all" ? null : variety],
       );
-      if (!rows.length) return empty;
+      if (!rows.length) return { ...empty, commodity: query.commodity, latestDate: latest, variety, varieties };
 
       const items: BestMandiItem[] = rows.map((row) => ({
         market: row.market,
@@ -309,6 +332,8 @@ export function createMandiRepository(pool: pg.Pool): MandiRepository {
 
       return {
         commodity: rows[0].commodity,
+        variety,
+        varieties,
         latestDate: latest,
         markets: items.length,
         stateAverage,

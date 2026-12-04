@@ -47,7 +47,7 @@ export function useMandiSummary(params: { state: string; district: string }) {
   });
 }
 
-export function useBestMandis(params: { state: string; commodity: string; district: string }) {
+export function useBestMandis(params: { state: string; commodity: string; district: string; variety?: string }) {
   return useQuery({
     queryKey: ["mandi", "best", params],
     queryFn: ({ signal }) => mandiApi.best(params, signal),

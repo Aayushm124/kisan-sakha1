@@ -141,6 +141,37 @@ describe.skipIf(!url)("Postgres repository", () => {
     expect((await repo.bestMandis({ state: STATE, commodity: "Saffron", days: 7, limit: 10 })).items).toEqual([]);
   });
 
+  it("compares one variety at a time, so a premium variety does not top ordinary wheat", async () => {
+    await pool.query(
+      `INSERT INTO mandi_prices (arrival_date, state, district, market, commodity, variety, grade, min_price, max_price, modal_price)
+       VALUES ('2026-12-01', $1, 'Vidisha', 'Sironj APMC', 'Wheat', 'Sharbati', 'FAQ', 3800, 4200, 4000)`,
+      [STATE],
+    );
+    // Default: the most-reported variety ("Other"), so Sironj's Sharbati is left out.
+    const usual = await repo.bestMandis({ state: STATE, commodity: "Wheat", days: 7, limit: 10 });
+    expect(usual.variety).toBe("Other");
+    expect(usual.varieties).toEqual([
+      { variety: "Other", markets: 2 },
+      { variety: "Sharbati", markets: 1 },
+    ]);
+    expect(usual.items.map((i) => i.market)).toEqual(["Bhopal", "Indore"]);
+
+    const sharbati = await repo.bestMandis({ state: STATE, commodity: "Wheat", variety: "sharbati", days: 7, limit: 10 });
+    expect(sharbati.variety).toBe("Sharbati");
+    expect(sharbati.items.map((i) => [i.market, i.modalPrice])).toEqual([["Sironj APMC", 4000]]);
+
+    const all = await repo.bestMandis({ state: STATE, commodity: "Wheat", variety: "all", days: 7, limit: 10 });
+    expect(all.variety).toBe("all");
+    expect(all.items[0]).toMatchObject({ market: "Sironj APMC", modalPrice: 4000 });
+    expect(all.markets).toBe(3);
+
+    const unknown = await repo.bestMandis({ state: STATE, commodity: "Wheat", variety: "Golden", days: 7, limit: 10 });
+    expect(unknown).toMatchObject({ variety: null, items: [], markets: 0 });
+    expect(unknown.varieties).toHaveLength(2);
+
+    await pool.query("DELETE FROM mandi_prices WHERE market = 'Sironj APMC'");
+  });
+
   it("keeps the states that worked when one state fails, and deletes old prices", async () => {
     await pool.query(
       `INSERT INTO mandi_prices (arrival_date, state, district, market, commodity, min_price, max_price, modal_price)

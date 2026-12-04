@@ -33,6 +33,12 @@ const bestQuery = z.object({
   commodity: z.string().trim().min(1, "Choose a crop").max(80),
   days: z.coerce.number().int().min(1).max(30).default(7),
   limit: z.coerce.number().int().min(1).max(50).default(10),
+  variety: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .transform((value) => value || undefined),
 });
 
 export function mandiRouter(repo: MandiRepository, defaultState: string) {

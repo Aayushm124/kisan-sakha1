@@ -18,6 +18,8 @@ function fakeRepo(): MandiRepository {
     filters: vi.fn().mockResolvedValue({ states: [], districts: [], commodities: [] }),
     bestMandis: vi.fn().mockResolvedValue({
       commodity: null,
+      variety: null,
+      varieties: [],
       latestDate: null,
       markets: 0,
       stateAverage: null,
@@ -99,13 +101,14 @@ describe("API", () => {
   it("requires a crop for the best-mandi ranking and passes the rest through", async () => {
     const missing = await request(app).get("/api/mandi/best").expect(400);
     expect(missing.body.details[0].field).toBe("commodity");
-    await request(app).get("/api/mandi/best?commodity=Wheat&district=Indore&state=Rajasthan").expect(200);
+    await request(app).get("/api/mandi/best?commodity=Wheat&district=Indore&state=Rajasthan&variety=Sharbati").expect(200);
     expect(repo.bestMandis).toHaveBeenCalledWith({
       state: "Rajasthan",
       commodity: "Wheat",
       district: "Indore",
       days: 7,
       limit: 10,
+      variety: "Sharbati",
     });
   });
 });
