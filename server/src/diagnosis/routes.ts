@@ -90,25 +90,27 @@ export function diagnosisRouter(deps: DiagnosisDeps | null) {
     }
 
     let result;
+    let model: string;
     try {
-      result = await deps.diagnoser.diagnose({
+      ({ result, model } = await deps.diagnoser.diagnose({
         imageJpeg: processed.image,
         cropHint: body.cropHint,
         language: body.language,
-      });
+      }));
     } catch (error) {
       if (error instanceof DiagnosisBusyError) {
+        console.error(`[diagnosis] all models busy (${deps.diagnoser.models.join(", ")}): ${error.message}`);
         res.status(503).json({ error: error.message });
         return;
       }
       if (error instanceof DiagnosisFailedError) {
-        console.error(`[diagnosis] unusable AI reply (model ${deps.diagnoser.model}): ${error.message}`);
+        console.error(`[diagnosis] unusable AI reply (models ${deps.diagnoser.models.join(", ")}): ${error.message}`);
         res.status(502).json({ error: error.message });
         return;
       }
       if (error instanceof DiagnosisProviderError) {
         console.error(
-          `[diagnosis] Gemini rejected the request (model ${deps.diagnoser.model}, status ${error.status ?? "?"}): ${error.message}`,
+          `[diagnosis] Gemini rejected the request (models ${deps.diagnoser.models.join(", ")}, status ${error.status ?? "?"}): ${error.message}`,
         );
         res.status(502).json({
           error: `The AI service returned an error${error.status ? ` (${error.status})` : ""}: ${error.message}`,
@@ -122,7 +124,7 @@ export function diagnosisRouter(deps: DiagnosisDeps | null) {
       userId,
       cropHint: body.cropHint ?? null,
       language: body.language,
-      model: deps.diagnoser.model,
+      model,
       result,
       image: processed.image,
       thumbnail: processed.thumbnail,

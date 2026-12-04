@@ -44,7 +44,7 @@ describe("/api/diagnoses", () => {
   beforeEach(async () => {
     photo ??= await leafPhoto();
     ({ repo, rows } = memoryRepo());
-    diagnoser = { model: "gemini-test", diagnose: vi.fn().mockResolvedValue(sampleResult) };
+    diagnoser = { models: ["gemini-test"], diagnose: vi.fn().mockResolvedValue({ result: sampleResult, model: "gemini-test" }) };
     app = createApp({
       repo: {} as MandiRepository,
       defaultState: "Madhya Pradesh",
