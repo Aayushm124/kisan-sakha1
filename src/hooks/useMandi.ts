@@ -4,15 +4,17 @@ import { mandiApi } from "@/lib/mandiApi";
 // Prices refresh once a day, so cached data stays useful for a while.
 const STALE_TIME = 5 * 60 * 1000;
 
-export function useMandiFilters() {
+export function useMandiFilters(state: string) {
   return useQuery({
-    queryKey: ["mandi", "filters"],
-    queryFn: ({ signal }) => mandiApi.filters(signal),
+    queryKey: ["mandi", "filters", state],
+    queryFn: ({ signal }) => mandiApi.filters({ state }, signal),
     staleTime: STALE_TIME,
+    placeholderData: keepPreviousData,
   });
 }
 
 export function useMandiPrices(params: {
+  state: string;
   district: string;
   commodity: string;
   search: string;
@@ -28,7 +30,7 @@ export function useMandiPrices(params: {
   });
 }
 
-export function useMandiTrend(params: { district: string; commodity: string; days: number }) {
+export function useMandiTrend(params: { state: string; district: string; commodity: string; days: number }) {
   return useQuery({
     queryKey: ["mandi", "trend", params],
     queryFn: ({ signal }) => mandiApi.trend(params, signal),
@@ -37,10 +39,20 @@ export function useMandiTrend(params: { district: string; commodity: string; day
   });
 }
 
-export function useMandiSummary(params: { district: string }) {
+export function useMandiSummary(params: { state: string; district: string }) {
   return useQuery({
     queryKey: ["mandi", "summary", params],
     queryFn: ({ signal }) => mandiApi.summary(params, signal),
     staleTime: STALE_TIME,
+  });
+}
+
+export function useBestMandis(params: { state: string; commodity: string; district: string }) {
+  return useQuery({
+    queryKey: ["mandi", "best", params],
+    queryFn: ({ signal }) => mandiApi.best(params, signal),
+    enabled: Boolean(params.commodity) && params.commodity !== "all",
+    staleTime: STALE_TIME,
+    placeholderData: keepPreviousData,
   });
 }

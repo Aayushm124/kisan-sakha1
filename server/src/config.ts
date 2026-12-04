@@ -45,14 +45,23 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_ANON_KEY: z.string().optional(),
   DIAGNOSIS_DAILY_LIMIT: z.coerce.number().int().min(1).default(15),
+  /** Price-alert emails, sent by the ingestion job. Any SMTP server works. */
+  SMTP_URL: z.string().optional(),
+  /** Defaults to the SMTP login address, which Gmail requires anyway. */
+  MAIL_FROM: z.string().optional(),
+  SITE_URL: z.string().url().default("https://kisan-sakha1.vercel.app"),
   /** States to ingest. Empty means every state. */
   INGEST_STATES: csv,
+  /** Prices older than this are deleted after each import, to stay inside a free database. */
+  RETENTION_DAYS: z.coerce.number().int().min(30).default(180),
 });
 
 export type Config = z.infer<typeof envSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = envSchema.safeParse(env);
+  // CI passes unset secrets as empty strings; treat those as "not set" so defaults apply.
+  const present = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ""));
+  const parsed = envSchema.safeParse(present);
   if (!parsed.success) {
     const issues = parsed.error.issues
       .map((issue) => `  - ${issue.path.join(".")}: ${issue.message}`)
