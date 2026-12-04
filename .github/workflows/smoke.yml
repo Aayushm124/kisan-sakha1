@@ -63,4 +63,4 @@ jobs:
           echo "states -> $states"
           alerts=$(curl -s "$API/api/alerts")
           echo "alerts without login -> $alerts"
-          echo "$alerts" | grep -q "log in" || { echo "::error::alerts endpoint is not set up"; exit 1; }
+          echo "$alerts" | grep -q "manage price alerts" || { echo "::error::alerts endpoint is not set up"; exit 1; }

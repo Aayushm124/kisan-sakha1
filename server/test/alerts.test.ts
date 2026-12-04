@@ -65,7 +65,7 @@ describe("/api/alerts", () => {
   const as = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   it("requires login", async () => {
-    await request(app).get("/api/alerts").expect(401);
+    await request(app).get("/api/alerts").expect(401, { error: "Please log in to manage price alerts." });
     await request(app).post("/api/alerts").send({}).expect(401);
   });
 
