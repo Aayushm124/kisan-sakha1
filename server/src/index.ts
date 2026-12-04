@@ -4,7 +4,7 @@ import { migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
 import { createAlertRepository } from "./alerts/repository.js";
 import { createListingRepository } from "./listings/repository.js";
-import { smtpSender } from "./alerts/email.js";
+import { relaySender, smtpSender } from "./alerts/email.js";
 import { createJwtVerifier } from "./auth/middleware.js";
 import { createAuthRepository } from "./auth/repository.js";
 import { createTokenSigner } from "./auth/tokens.js";
@@ -29,7 +29,19 @@ if (diagnosisReady) {
 } else {
   console.warn("Disease detection is off: set GEMINI_API_KEY and JWT_SECRET to enable it.");
 }
-if (signer && !config.SMTP_URL) console.warn("SMTP_URL is not set: password reset emails can't be sent.");
+const relayToken = config.MAIL_RELAY_TOKEN ?? config.GEMINI_PROXY_TOKEN;
+const sendEmail =
+  config.MAIL_RELAY_URL && relayToken
+    ? relaySender(config.MAIL_RELAY_URL, relayToken)
+    : config.SMTP_URL
+      ? smtpSender(config.SMTP_URL, config.MAIL_FROM)
+      : null;
+if (signer) {
+  if (config.MAIL_RELAY_URL && relayToken) console.log(`Reset emails via ${new URL(config.MAIL_RELAY_URL).host}`);
+  else if (config.MAIL_RELAY_URL) console.warn("MAIL_RELAY_URL is set but has no token: set MAIL_RELAY_TOKEN.");
+  else if (config.SMTP_URL) console.log("Reset emails via SMTP (blocked on Render's free plan: set MAIL_RELAY_URL)");
+  else console.warn("No mail sender: password reset emails can't be sent. Set MAIL_RELAY_URL or SMTP_URL.");
+}
 
 const app = createApp({
   repo: createMandiRepository(pool),
@@ -40,7 +52,7 @@ const app = createApp({
     ? {
         repo: createAuthRepository(pool),
         signer,
-        sendEmail: config.SMTP_URL ? smtpSender(config.SMTP_URL, config.MAIL_FROM) : null,
+        sendEmail,
         siteUrl: config.SITE_URL,
         secureCookies: config.NODE_ENV === "production",
       }

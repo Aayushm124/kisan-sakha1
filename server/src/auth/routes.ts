@@ -229,12 +229,15 @@ export function authRouter(deps: AuthDeps | null) {
       if (!deps.sendEmail) {
         log(
           deps.secureCookies
-            ? "password reset requested but SMTP_URL is not set; no email sent"
+            ? "password reset requested but no mail sender is configured; no email sent"
             : `password reset link (SMTP not set, dev only): ${url}`,
         );
       } else {
-        try {
-          await deps.sendEmail({
+        // Answer first and send in the background: a slow mail server must not
+        // time out the request, and the reply time must not reveal whether the
+        // account exists.
+        void deps
+          .sendEmail({
             to: user.email,
             subject: "Reset your Kisan Sakha password",
             text: [
@@ -253,10 +256,8 @@ export function authRouter(deps: AuthDeps | null) {
   <p><a href="${url}" style="background:#2d6a3e;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Set a new password</a></p>
   <p style="font-size:13px;color:#5b6b60">The link works once and expires in ${RESET_LINK_MINUTES} minutes. If it wasn't you, ignore this email; your password stays the same.</p>
 </div>`,
-          });
-        } catch (error) {
-          log(`password reset email failed: ${(error as Error).message}`);
-        }
+          })
+          .catch((error: Error) => log(`password reset email failed: ${error.message}`));
       }
       res.json(answer);
     },

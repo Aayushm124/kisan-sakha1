@@ -14,8 +14,19 @@ export type SendEmail = (message: EmailMessage) => Promise<void>;
  * Sends mail through any SMTP server, e.g. Gmail with an app password:
  * smtps://you%40gmail.com:app-password@smtp.gmail.com:465
  */
+/** Fail fast instead of hanging for minutes when a host blocks SMTP. nodemailer
+ * reads these options from the URL's query string. */
+function withTimeouts(smtpUrl: string) {
+  const url = new URL(smtpUrl);
+  const timeouts: [string, string][] = [["connectionTimeout", "10000"], ["greetingTimeout", "10000"], ["socketTimeout", "20000"]];
+  for (const [name, ms] of timeouts) {
+    if (!url.searchParams.has(name)) url.searchParams.set(name, ms);
+  }
+  return url.toString();
+}
+
 export function smtpSender(smtpUrl: string, from?: string): SendEmail {
-  const transport = nodemailer.createTransport(smtpUrl);
+  const transport = nodemailer.createTransport(withTimeouts(smtpUrl));
   if (!from) {
     const login = decodeURIComponent(new URL(smtpUrl).username);
     from = `Kisan Sakha <${login}>`;
@@ -25,7 +36,30 @@ export function smtpSender(smtpUrl: string, from?: string): SendEmail {
   };
 }
 
-const rupees = (value: number) => `₹${Math.round(value).toLocaleString("en-IN")}`;
+/**
+ * Sends mail by POSTing it to the api/send-email Vercel function, which does
+ * the SMTP part. For hosts that block SMTP, like Render's free plan.
+ */
+export function relaySender(
+  relayUrl: string,
+  token: string,
+  fetchImpl: typeof fetch = fetch,
+): SendEmail {
+  return async (message) => {
+    const response = await fetchImpl(relayUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-proxy-token": token },
+      body: JSON.stringify(message),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`mail relay answered ${response.status}: ${detail.slice(0, 200)}`);
+    }
+  };
+}
+
+const rupees =(value: number) => `₹${Math.round(value).toLocaleString("en-IN")}`;
 
 const formatDate = (isoDate: string) =>
   new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${isoDate}T00:00:00Z`));
