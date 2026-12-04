@@ -8,6 +8,9 @@ import MandiPrices from "./pages/MandiPrices";
 import DiseaseDetection from "./pages/DiseaseDetection";
 import Marketplace from "./pages/Marketplace";
 import ListingDetail from "./pages/ListingDetail";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import { PasswordRecoveryRedirect } from "./components/auth/PasswordRecoveryRedirect";
 import Auth from "./pages/Auth";
 import HowItWorks from "./pages/HowItWorks";
 import NotFound from "./pages/NotFound";
@@ -20,9 +23,12 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <PasswordRecoveryRedirect />
         <Routes>
           <Route path="/" element={<Index />} />
           <Route path="/auth" element={<Auth />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/how-it-works" element={<HowItWorks />} />
           <Route path="/mandi-prices" element={<MandiPrices />} />
           <Route path="/disease-detection" element={<DiseaseDetection />} />
