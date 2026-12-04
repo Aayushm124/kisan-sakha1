@@ -12,7 +12,16 @@
  * Gemini needs, and only for callers holding the proxy token. The Gemini API
  * key travels in the caller's x-goog-api-key header; it is never stored here.
  */
-import { hasValidProxyToken } from "./_proxyAuth";
+/** Constant-time check of the x-proxy-token header. Kept in this file on purpose:
+ * Vercel runs these functions as ES modules, where an extensionless relative
+ * import fails at runtime. */
+function hasValidProxyToken(request: Request, expected: string | undefined) {
+  const given = request.headers.get("x-proxy-token") ?? "";
+  if (!expected || given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < given.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
 
 const UPSTREAM = "https://generativelanguage.googleapis.com";
 const ALLOWED_PATH = /^\/(v1|v1beta)\/models\/[A-Za-z0-9.-]+:generateContent$/;
