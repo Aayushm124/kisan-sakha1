@@ -7,7 +7,16 @@
  * parameters, and only for callers holding AGMARKNET_PROXY_TOKEN.
  */
 
-import { hasValidProxyToken } from "./_proxyAuth";
+/** Constant-time check of the x-proxy-token header. Kept in this file on purpose:
+ * Vercel runs these functions as ES modules, where an extensionless relative
+ * import fails at runtime. */
+function hasValidProxyToken(request: Request, expected: string | undefined) {
+  const given = request.headers.get("x-proxy-token") ?? "";
+  if (!expected || given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < given.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
 
 const UPSTREAM = "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070";
 const ALLOWED_PARAMS = ["api-key", "format", "limit", "offset", "filters[state.keyword]"];
