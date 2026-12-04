@@ -1,6 +1,6 @@
 import express, { Router } from "express";
 import { z } from "zod";
-import { requireUser, type VerifyToken } from "../auth/supabase.js";
+import { requireUser, type VerifyToken } from "../auth/middleware.js";
 import type { AlertRepository } from "./repository.js";
 
 export interface AlertDeps {

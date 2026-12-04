@@ -4,6 +4,7 @@ import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import { ZodError } from "zod";
 import { alertRouter, type AlertDeps } from "./alerts/routes.js";
+import { authRouter, type AuthDeps } from "./auth/routes.js";
 import { diagnosisRouter, type DiagnosisDeps } from "./diagnosis/routes.js";
 import { listingRouter, type ListingDeps } from "./listings/routes.js";
 import { mandiRouter } from "./mandi/routes.js";
@@ -21,6 +22,10 @@ export interface AppOptions {
   alerts?: AlertDeps | null;
   /** Null when Supabase settings are missing; the endpoints then answer 503. */
   listings?: ListingDeps | null;
+  /** Null when JWT_SECRET is missing; the endpoints then answer 503. */
+  auth?: AuthDeps | null;
+  /** Proxy hops in front of the app (Vercel rewrite + Render = 2). */
+  trustProxy?: number;
 }
 
 export function createApp({
@@ -31,18 +36,22 @@ export function createApp({
   diagnosis = null,
   alerts = null,
   listings = null,
+  auth = null,
+  trustProxy = 1,
 }: AppOptions) {
   const app = express();
 
   app.disable("x-powered-by");
-  // Render, Railway and similar hosts sit behind one proxy; trust it for client IPs.
-  app.set("trust proxy", 1);
+  // The frontend reaches the API through Vercel's /backend rewrite and Render's proxy;
+  // trusting those hops gives rate limits the visitor's IP instead of Vercel's.
+  app.set("trust proxy", trustProxy);
   app.use(helmet());
   app.use(
     cors({
       origin: corsOrigins.length ? corsOrigins : false,
       methods: ["GET", "POST", "PATCH", "DELETE"],
-      allowedHeaders: ["Authorization", "Content-Type"],
+      allowedHeaders: ["Authorization", "Content-Type", "X-Requested-With"],
+      credentials: true,
       maxAge: 86_400,
     }),
   );
@@ -85,6 +94,7 @@ export function createApp({
     }),
     diagnosisRouter(diagnosis),
   );
+  app.use("/api/auth", authRouter(auth));
   app.use("/api/alerts", alertRouter(alerts));
   app.use(
     "/api/listings",

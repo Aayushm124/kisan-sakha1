@@ -1,6 +1,5 @@
 /** Client for /api/listings. Shapes mirror server/src/listings. */
-import { supabase } from "@/integrations/supabase/client";
-import { API_URL, ApiError } from "./mandiApi";
+import { apiFetch, apiUrl } from "./apiClient";
 
 export const CATEGORIES = ["Grains", "Pulses", "Oilseeds", "Vegetables", "Fruits", "Spices", "Other"] as const;
 export const UNITS = ["kg", "quintal", "ton", "dozen", "piece"] as const;
@@ -39,22 +38,8 @@ export interface BrowseParams {
   offset: number;
 }
 
-async function request(path: string, init: RequestInit = {}, auth: "required" | "optional" | "none" = "none") {
-  const headers: Record<string, string> = {};
-  if (auth !== "none") {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (token) headers.Authorization = `Bearer ${token}`;
-    else if (auth === "required") throw new ApiError("Please log in to sell on the marketplace.", 401);
-  }
-  if (typeof init.body === "string") headers["Content-Type"] = "application/json";
-  const response = await fetch(`${API_URL}${path}`, { ...init, headers });
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new ApiError(body.details?.[0]?.message ?? body.error ?? `Request failed (${response.status})`, response.status);
-  }
-  return response;
-}
+const request = (path: string, init: RequestInit = {}, auth: "required" | "optional" | "none" = "none") =>
+  apiFetch(path, init, auth, "Please log in to sell on the marketplace.");
 
 const query = (params: Record<string, string | number | undefined>) => {
   const search = new URLSearchParams();
@@ -66,20 +51,20 @@ const query = (params: Record<string, string | number | undefined>) => {
 
 export const listingsApi = {
   browse: async (params: BrowseParams): Promise<{ total: number; items: Listing[] }> =>
-    (await request(`/api/listings?${query({ ...params })}`)).json(),
+    (await request(`/listings?${query({ ...params })}`)).json(),
   facets: async (): Promise<{ states: string[]; categories: string[] }> =>
-    (await request("/api/listings/facets")).json(),
-  get: async (id: string): Promise<Listing> => (await request(`/api/listings/${id}`, {}, "optional")).json(),
-  mine: async (): Promise<Listing[]> => (await (await request("/api/listings/mine", {}, "required")).json()).items,
+    (await request("/listings/facets")).json(),
+  get: async (id: string): Promise<Listing> => (await request(`/listings/${id}`, {}, "optional")).json(),
+  mine: async (): Promise<Listing[]> => (await (await request("/listings/mine", {}, "required")).json()).items,
   create: async (form: FormData): Promise<Listing> =>
-    (await request("/api/listings", { method: "POST", body: form }, "required")).json(),
+    (await request("/listings", { method: "POST", body: form }, "required")).json(),
   update: async (id: string, changes: Partial<Pick<Listing, "status" | "price" | "quantity">>): Promise<Listing> =>
-    (await request(`/api/listings/${id}`, { method: "PATCH", body: JSON.stringify(changes) }, "required")).json(),
+    (await request(`/listings/${id}`, { method: "PATCH", body: JSON.stringify(changes) }, "required")).json(),
   remove: async (id: string) => {
-    await request(`/api/listings/${id}`, { method: "DELETE" }, "required");
+    await request(`/listings/${id}`, { method: "DELETE" }, "required");
   },
   /** Listing photos are public, so a plain URL works in <img>. */
-  imageUrl: (id: string, size: "full" | "thumb") => `${API_URL}/api/listings/${id}/image?size=${size}`,
+  imageUrl: (id: string, size: "full" | "thumb") => apiUrl(`/listings/${id}/image?size=${size}`),
 };
 
 export const unitLabel = (unit: Unit) => (unit === "piece" ? "piece" : unit);

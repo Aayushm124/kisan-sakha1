@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["bom1"],
+  "regions": [
+    "bom1"
+  ],
   "functions": {
     "api/agmarknet.ts": {
       "maxDuration": 60
@@ -10,7 +12,17 @@
     }
   },
   "rewrites": [
-    { "source": "/api/gemini/:path*", "destination": "/api/gemini?path=:path*" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/backend/:path*",
+      "destination": "https://kisan-sakha1.onrender.com/api/:path*"
+    },
+    {
+      "source": "/api/gemini/:path*",
+      "destination": "/api/gemini?path=:path*"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
   ]
 }

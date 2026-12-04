@@ -5,7 +5,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
+import { authApi } from "@/lib/apiClient";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -17,25 +17,20 @@ export default function ForgotPassword() {
     event.preventDefault();
     setSending(true);
     setError(null);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    setSending(false);
-    if (error && (error.name === "AuthRetryableFetchError" || error.status === 0)) {
-      setError("Couldn't connect. Check your internet connection and try again.");
-      return;
+    try {
+      await authApi.forgotPassword(email.trim());
+      // The server answers the same whether or not the account exists.
+      setSent(true);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      setError(
+        message === "Failed to fetch"
+          ? "Couldn't connect. Check your internet connection and try again."
+          : message || "Something went wrong. Please try again.",
+      );
+    } finally {
+      setSending(false);
     }
-    if (error && /rate limit|too many|seconds/i.test(error.message)) {
-      setError("Too many requests. Please wait a few minutes and try again.");
-      return;
-    }
-    if (error && /invalid/i.test(error.message)) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-    // Same message whether or not the account exists, so this page can't be used
-    // to find out who has signed up.
-    setSent(true);
   };
 
   return (
@@ -49,7 +44,7 @@ export default function ForgotPassword() {
             <MailCheck className="w-5 h-5 text-primary shrink-0" />
             <p className="text-sm text-foreground">
               If an account exists for <strong>{email.trim()}</strong>, a reset link is on its way. It can take a few
-              minutes; check your spam folder too.
+              minutes; check your spam folder too. The link works once and expires in an hour.
             </p>
           </div>
           <Button variant="outline" className="w-full" onClick={() => setSent(false)}>

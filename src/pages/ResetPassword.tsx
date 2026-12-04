@@ -1,89 +1,61 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, Loader2, Lock } from "lucide-react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { authApi } from "@/lib/apiClient";
 
-/** Supabase puts link problems in the URL hash, e.g. #error_code=otp_expired&error_description=... */
-function linkError() {
-  const params = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
-  const code = params.get("error_code") ?? params.get("error");
-  if (!code) return null;
-  return code === "otp_expired"
-    ? "This reset link has expired or was already used."
-    : (params.get("error_description")?.replace(/\+/g, " ") ?? "This reset link isn't valid.");
-}
+const strongEnough = (value: string) => value.length >= 8 && /[A-Za-z]/.test(value) && /\d/.test(value);
 
 export default function ResetPassword() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [status, setStatus] = useState<"checking" | "ready" | "invalid">("checking");
-  const [problem] = useState(linkError);
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (problem) return setStatus("invalid");
-    // The link signs the user in with a short-lived recovery session; wait for it.
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session && (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
-        setStatus("ready");
-      }
-    });
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) setStatus("ready");
-    });
-    const timer = setTimeout(() => setStatus((s) => (s === "checking" ? "invalid" : s)), 4000);
-    return () => {
-      data.subscription.unsubscribe();
-      clearTimeout(timer);
-    };
-  }, [problem]);
+  const [linkDead, setLinkDead] = useState(!token);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (password.length < 6) return setError("Use at least 6 characters.");
+    if (!strongEnough(password)) return setError("Use at least 8 characters, with a letter and a number.");
     if (password !== confirm) return setError("The two passwords don't match.");
     setSaving(true);
-    const { error } = await supabase.auth.updateUser({ password });
-    setSaving(false);
-    if (error) {
-      setError(
-        /different from the old/i.test(error.message)
-          ? "Choose a password different from your old one."
-          : error.message,
-      );
-      return;
+    try {
+      await authApi.resetPassword(token, password);
+      toast({ title: "Password updated", description: "You're logged in with your new password." });
+      navigate("/", { replace: true });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Something went wrong.";
+      if (/expired|already used/i.test(message)) setLinkDead(true);
+      else setError(message === "Failed to fetch" ? "Couldn't connect. Please try again." : message);
+    } finally {
+      setSaving(false);
     }
-    toast({ title: "Password updated", description: "You're logged in with your new password." });
-    navigate("/", { replace: true });
   };
 
   return (
     <AuthShell title="Set a new password" subtitle="Choose a new password for your Kisan Sakha account.">
-      {status === "checking" && <Skeleton className="h-40 w-full" />}
-
-      {status === "invalid" && (
+      {linkDead ? (
         <div className="space-y-4" role="alert">
           <p className="text-sm text-foreground">
-            {problem ?? "This page needs the link from your reset email. It may have expired or already been used."}
+            {token
+              ? "This reset link has expired or was already used."
+              : "This page needs the link from your reset email."}{" "}
+            Links work once and expire after an hour.
           </p>
           <Button asChild className="w-full">
             <Link to="/forgot-password">Send a new link</Link>
           </Button>
         </div>
-      )}
-
-      {status === "ready" && (
+      ) : (
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="new-password">New password</Label>
@@ -93,7 +65,8 @@ export default function ResetPassword() {
                 id="new-password"
                 type={show ? "text" : "password"}
                 required
-                minLength={6}
+                minLength={8}
+                maxLength={72}
                 autoComplete="new-password"
                 className="pl-10 pr-10"
                 value={password}
@@ -108,6 +81,7 @@ export default function ResetPassword() {
                 {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+            <p className="text-xs text-muted-foreground">At least 8 characters, with a letter and a number.</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="confirm-password">Confirm new password</Label>

@@ -1,7 +1,7 @@
 import express, { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { optionalUser, requireUser, type VerifyToken } from "../auth/supabase.js";
+import { optionalUser, requireUser, type VerifyToken } from "../auth/middleware.js";
 import { InvalidImageError, processImage } from "../diagnosis/image.js";
 import { CATEGORIES, UNITS, type ListingRepository } from "./repository.js";
 

@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Mail, Lock, User, Phone, MapPin, Eye, EyeOff, Loader2 } from "lucide-react";
 import { z } from "zod";
-import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/auth/authContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,10 +17,15 @@ interface AuthFormProps {
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  password: z.string().min(1, "Enter your password"),
 });
 
 const signupSchema = loginSchema.extend({
+  password: z
+    .string()
+    .min(8, "Use at least 8 characters")
+    .max(72, "Use at most 72 characters")
+    .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), "Use at least one letter and one number"),
   fullName: z.string().min(2, "Name must be at least 2 characters"),
   phone: z.string().optional(),
   location: z.string().optional(),
@@ -29,6 +34,7 @@ const signupSchema = loginSchema.extend({
 export function AuthForm({ role }: AuthFormProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { login, register } = useAuth();
   const [isLogin, setIsLogin] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -83,79 +89,26 @@ export function AuthForm({ role }: AuthFormProps) {
 
     try {
       if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: formData.email,
-          password: formData.password,
-        });
-
-        if (error) throw error;
-
-        toast({
-          title: "Welcome back!",
-          description: "You have successfully logged in.",
-        });
-        navigate(nextPath());
+        await login(formData.email, formData.password);
+        toast({ title: "Welcome back!", description: "You have successfully logged in." });
       } else {
-        const redirectUrl = `${window.location.origin}${nextPath()}`;
-
-        const { data, error } = await supabase.auth.signUp({
+        await register({
+          fullName: formData.fullName,
           email: formData.email,
           password: formData.password,
-          options: {
-            emailRedirectTo: redirectUrl,
-            data: {
-              full_name: formData.fullName,
-            },
-          },
+          role,
+          phone: formData.phone || undefined,
+          location: formData.location || undefined,
         });
-
-        if (error) throw error;
-
-        if (data.user) {
-          // Create profile
-          const { error: profileError } = await supabase
-            .from("profiles")
-            .insert({
-              user_id: data.user.id,
-              full_name: formData.fullName,
-              phone: formData.phone || null,
-              location: formData.location || null,
-            });
-
-          if (profileError) {
-            console.error("Profile creation error:", profileError);
-          }
-
-          // Create user role
-          const { error: roleError } = await supabase
-            .from("user_roles")
-            .insert({
-              user_id: data.user.id,
-              role: role,
-            });
-
-          if (roleError) {
-            console.error("Role creation error:", roleError);
-          }
-        }
-
-        toast({
-          title: "Account created!",
-          description: "Welcome to Kisan Sakha. You're now logged in.",
-        });
-        navigate(nextPath());
+        toast({ title: "Account created!", description: "Welcome to Kisan Sakha. You're now logged in." });
       }
+      navigate(nextPath(), { replace: true });
     } catch (error: unknown) {
-      let errorMessage = "An error occurred. Please try again.";
-      const message = error instanceof Error ? error.message : "";
-
-      if (message.includes("User already registered")) {
-        errorMessage = "This email is already registered. Please log in instead.";
-      } else if (message.includes("Invalid login credentials")) {
-        errorMessage = "Invalid email or password. Please try again.";
-      } else if (message) {
-        errorMessage = message;
-      }
+      // The API already words its errors for people ("Wrong email or password.", ...).
+      const errorMessage =
+        error instanceof Error && error.message !== "Failed to fetch"
+          ? error.message
+          : "Couldn't reach the server. Check your connection and try again.";
 
       toast({
         title: "Error",

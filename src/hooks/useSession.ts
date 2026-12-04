@@ -1,22 +1,7 @@
-import { useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/auth/authContext";
 
-/** The current Supabase session, kept up to date. `loading` is true until the first check finishes. */
+/** The signed-in user (or null) and whether the first session check is still running. */
 export function useSession() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
-    return () => subscription.unsubscribe();
-  }, []);
-
-  return { session, user: session?.user ?? null, loading };
+  const { user, loading } = useAuth();
+  return { user, loading };
 }

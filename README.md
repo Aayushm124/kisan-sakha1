@@ -18,22 +18,38 @@ A farmer advisory web app. Farmers photograph a sick crop and get an **AI diagno
                                    ┌──────────▼───────────┐
                                    │ server/ Express API   │ ◀── GET /api/mandi/*
                                    └──────────────────────┘
- Auth (sign-up, login, farmer/consumer roles): Supabase Auth, called from the frontend.
 ```
 
 | Part | Stack |
 | --- | --- |
-| Frontend (`/`) | React 18, TypeScript (strict), Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts, React Hook Form + Zod |
-| API (`server/`) | Node.js 22, Express 5, TypeScript, `pg`, Zod validation, Helmet, CORS allow-list, rate limiting, Multer + sharp (image processing), Google Gemini (`@google/genai`) |
+| Frontend (`/`) | React 18, TypeScript (strict), Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts, Zod |
+| API (`server/`) | Node.js 22, Express 5, TypeScript, `pg`, own authentication (bcrypt, JWT via `jose`, rotating refresh tokens), Zod validation, Helmet, rate limiting, Multer + sharp (image processing), Google Gemini (`@google/genai`) |
 | Data | PostgreSQL on Supabase, SQL migrations, Agmarknet data via the data.gov.in API |
 | Ops | GitHub Actions (CI + daily ingestion), Vercel Function proxy in Mumbai, Docker, Vitest + Supertest (unit and Postgres integration tests) |
+
+## Accounts and security
+
+Authentication is built into the API; there is no third-party auth service.
+
+- **Passwords** are hashed with bcrypt (cost 12). Login takes the same time and gives the same message whether or not the email exists, and 5 wrong passwords lock the account for 15 minutes. Sign-up, login and reset requests are rate-limited.
+- **Access tokens** are 15-minute JWTs (HS256, issuer and audience checked) that the frontend keeps **in memory only**, never in localStorage. Every protected route checks them locally, with no network call.
+- **Refresh tokens** are random 256-bit values in an **httpOnly, Secure, SameSite=Lax cookie**, stored in the database only as SHA-256 hashes. Each refresh **rotates** the token; presenting a replaced token again (after a 30-second grace window for parallel tabs) is treated as theft and **revokes that whole session family**. The cookie endpoints also require an `X-Requested-With` header as CSRF protection.
+- **Same-origin by design:** the site calls `/backend/*`, which `vercel.json` rewrites to the API on Render. The browser sees one origin, so the cookie is first-party (no third-party-cookie blocking) and no CORS is needed.
+- **Password reset:** single-use links (hashed in the database, valid for 1 hour, max 3 per hour) are emailed over SMTP. Using one signs out every other session. Asking for a reset reveals nothing about whether an account exists.
+
+| Endpoint | Does |
+| --- | --- |
+| `POST /api/auth/register` · `/login` | Create an account / log in → access token + refresh cookie |
+| `POST /api/auth/refresh` · `/logout` | Rotate the session / end it (cookie + `X-Requested-With`) |
+| `GET /api/auth/me` | The signed-in user |
+| `POST /api/auth/forgot-password` · `/reset-password` | Email a reset link / set a new password with it |
 
 ## AI crop disease detection
 
 `/disease-detection`: a signed-in farmer uploads or takes a photo and gets a likely diagnosis, severity, symptoms, and immediate, organic and chemical treatment options, in English or Hindi. Every scan is saved to their history.
 
 1. **Browser** shrinks the photo to about 1280px before upload (a 5 MB camera photo becomes ~200 KB), which helps on slow connections.
-2. **Auth**: the API checks the user's Supabase access token with Supabase Auth, cached for 5 minutes.
+2. **Auth**: the API checks the user's access token (a JWT it signed itself).
 3. **Image**: `sharp` decodes the upload to prove it's a real image, fixes rotation, resizes it to 1024px plus a 256px thumbnail, and re-encodes it, which **strips EXIF and GPS location**.
 4. **AI**: Gemini (model configurable) gets the photo. Google rejects calls from some server regions (including Render Singapore), so they go through `api/gemini.ts`, a token-protected Vercel Function in Mumbai that only forwards `generateContent` requests. Each request carries a system prompt written for Indian smallholders and a **JSON Schema generated from the Zod schema**. Every reply is validated again with Zod before anyone sees it. Unclear photos, non-plant photos and low confidence are reported honestly.
 5. **Limits**: 15 scans per user per day (configurable) and 10 per IP per minute protect the free AI quota.
@@ -98,9 +114,8 @@ npm run seed:dev              # optional: 3 weeks of sample prices, so no API ke
 npm run dev                   # http://localhost:4000
 
 # 2. Frontend (new terminal, from the repo root)
-cp .env.example .env          # Supabase keys + VITE_API_URL=http://localhost:4000
 npm install
-npm run dev                   # http://localhost:8080
+npm run dev                   # http://localhost:8080 (proxies /backend to the API)
 ```
 
 To load real prices, get a free API key at [data.gov.in](https://data.gov.in), set `DATA_GOV_API_KEY` in `server/.env`, and run `npm run ingest`.
@@ -117,8 +132,8 @@ CI runs lint, type-checks and the build for the frontend. For the API, it runs t
 
 ## Deployment
 
-- **Frontend:** Vercel. Set `VITE_SUPABASE_*` and `VITE_API_URL`.
-- **API:** any Docker host (Render, Railway, Fly.io) using `server/Dockerfile`. Set `DATABASE_URL`, `DATABASE_SSL=true` and `CORS_ORIGINS`. For disease detection also set `GEMINI_API_KEY` ([free key](https://aistudio.google.com/apikey)), `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Migrations run on start-up.
+- **Frontend:** Vercel. `vercel.json` proxies `/backend/*` to the API, so no environment variables are needed.
+- **API:** any Docker host (Render, Railway, Fly.io) using `server/Dockerfile`. Set `DATABASE_URL`, `DATABASE_SSL=true` and `CORS_ORIGINS`. Set `JWT_SECRET` (32+ random characters) to enable accounts, and `SMTP_URL` for password-reset emails. For disease detection also set `GEMINI_API_KEY` ([free key](https://aistudio.google.com/apikey)). Migrations run on start-up.
 - **Daily ingestion:** add the repository secrets `DATABASE_URL`, `DATA_GOV_API_KEY` and `AGMARKNET_PROXY_TOKEN`, and set the same `AGMARKNET_PROXY_TOKEN` in Vercel. For alert emails, also add `SMTP_URL` (e.g. `smtps://you%40gmail.com:APP_PASSWORD@smtp.gmail.com:465`). To change the states, add a repository variable `INGEST_STATES`. The workflow `.github/workflows/ingest-mandi-prices.yml` runs at 19:15 IST, and you can also start it by hand from the Actions tab.
 
 ## Roadmap

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { requireUser, type VerifyToken } from "../auth/supabase.js";
+import { requireUser, type VerifyToken } from "../auth/middleware.js";
 import { DiagnosisBusyError, DiagnosisFailedError, DiagnosisProviderError, type Diagnoser } from "./gemini.js";
 import { InvalidImageError, processImage } from "./image.js";
 import type { DiagnosisRepository } from "./repository.js";

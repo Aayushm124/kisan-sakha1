@@ -4,7 +4,10 @@ import { migrate } from "./db/migrate.js";
 import { createPool } from "./db/pool.js";
 import { createAlertRepository } from "./alerts/repository.js";
 import { createListingRepository } from "./listings/repository.js";
-import { createSupabaseVerifier } from "./auth/supabase.js";
+import { smtpSender } from "./alerts/email.js";
+import { createJwtVerifier } from "./auth/middleware.js";
+import { createAuthRepository } from "./auth/repository.js";
+import { createTokenSigner } from "./auth/tokens.js";
 import { createDiagnoser, geminiGenerateJson } from "./diagnosis/gemini.js";
 import { createDiagnosisRepository } from "./diagnosis/repository.js";
 import { createMandiRepository } from "./mandi/repository.js";
@@ -14,24 +17,34 @@ const pool = createPool(config);
 
 await migrate(pool);
 
-const diagnosisReady = Boolean(config.GEMINI_API_KEY && config.SUPABASE_URL && config.SUPABASE_ANON_KEY);
+const signer = config.JWT_SECRET ? createTokenSigner(config.JWT_SECRET) : null;
+const verifyToken = signer ? createJwtVerifier(signer) : null;
+if (!signer) console.warn("Accounts are off: set JWT_SECRET (32+ random characters) to enable them.");
+
+const diagnosisReady = Boolean(config.GEMINI_API_KEY && verifyToken);
 if (diagnosisReady) {
   console.log(
     `Disease detection on (models ${[config.GEMINI_MODEL, ...config.GEMINI_FALLBACK_MODELS].join(" → ")}, ${config.GEMINI_PROXY_URL ? `via ${new URL(config.GEMINI_PROXY_URL).host}` : "direct to Google"})`,
   );
 } else {
-  console.warn("Disease detection is off: set GEMINI_API_KEY, SUPABASE_URL and SUPABASE_ANON_KEY to enable it.");
+  console.warn("Disease detection is off: set GEMINI_API_KEY and JWT_SECRET to enable it.");
 }
-
-const verifyToken =
-  config.SUPABASE_URL && config.SUPABASE_ANON_KEY
-    ? createSupabaseVerifier({ url: config.SUPABASE_URL, anonKey: config.SUPABASE_ANON_KEY })
-    : null;
+if (signer && !config.SMTP_URL) console.warn("SMTP_URL is not set: password reset emails can't be sent.");
 
 const app = createApp({
   repo: createMandiRepository(pool),
   defaultState: config.DEFAULT_STATE,
   corsOrigins: config.CORS_ORIGINS,
+  trustProxy: config.TRUST_PROXY,
+  auth: signer
+    ? {
+        repo: createAuthRepository(pool),
+        signer,
+        sendEmail: config.SMTP_URL ? smtpSender(config.SMTP_URL, config.MAIL_FROM) : null,
+        siteUrl: config.SITE_URL,
+        secureCookies: config.NODE_ENV === "production",
+      }
+    : null,
   diagnosis: diagnosisReady
     ? {
         repo: createDiagnosisRepository(pool),
