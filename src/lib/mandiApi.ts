@@ -69,7 +69,10 @@ type Params = Record<string, string | number | undefined>;
 async function get<T>(path: string, params: Params = {}, signal?: AbortSignal): Promise<T> {
   const url = new URL(`${API_URL}${path}`);
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== "" && value !== "all") url.searchParams.set(key, String(value));
+    // "all" means "no filter" for dropdowns, except variety, where it asks for every variety averaged.
+    if (value !== undefined && value !== "" && (value !== "all" || key === "variety")) {
+      url.searchParams.set(key, String(value));
+    }
   }
   const response = await fetch(url, { signal });
   if (!response.ok) {
@@ -91,6 +94,9 @@ export interface BestMandiItem {
 
 export interface BestMandiResult {
   commodity: string | null;
+  /** The variety ranked, or "all" when varieties are averaged. */
+  variety: string | null;
+  varieties: { variety: string; markets: number }[];
   latestDate: string | null;
   markets: number;
   stateAverage: number | null;
@@ -112,6 +118,6 @@ export const mandiApi = {
     get<Summary>("/api/mandi/summary", params, signal),
   filters: (params: { state: string }, signal?: AbortSignal) =>
     get<FilterOptions>("/api/mandi/filters", params, signal),
-  best: (params: { state: string; commodity: string; district?: string }, signal?: AbortSignal) =>
+  best: (params: { state: string; commodity: string; district?: string; variety?: string }, signal?: AbortSignal) =>
     get<BestMandiResult>("/api/mandi/best", params, signal),
 };

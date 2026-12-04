@@ -76,6 +76,17 @@ export interface BestMandiQuery {
   /** Only mandis that reported within this many days of the latest report count. */
   days: number;
   limit: number;
+  /**
+   * A variety to compare like for like. Omitted: the most-reported variety.
+   * "all": every variety, averaged per mandi.
+   */
+  variety?: string;
+}
+
+export interface VarietyOption {
+  variety: string;
+  /** Mandis that reported this variety in the window. */
+  markets: number;
 }
 
 export interface BestMandiItem {
@@ -93,6 +104,10 @@ export interface BestMandiItem {
 
 export interface BestMandiResult {
   commodity: string | null;
+  /** The variety ranked, or "all" when varieties are averaged. */
+  variety: string | null;
+  /** Varieties reported in the window, most-reported first. */
+  varieties: VarietyOption[];
   latestDate: string | null;
   /** How many mandis reported the crop in the window. */
   markets: number;
