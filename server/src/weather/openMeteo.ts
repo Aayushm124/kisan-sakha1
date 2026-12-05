@@ -69,20 +69,79 @@ const CURRENT = ["temperature_2m", "relative_humidity_2m", "precipitation", "win
 const num = (value: unknown, fallback = 0) => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
-async function getJson(fetchImpl: FetchLike, url: URL): Promise<Record<string, unknown>> {
-  let response: Response;
+export interface WeatherRoute {
+  /** The api/weather Vercel function, tried when Open-Meteo refuses the direct call. */
+  proxyUrl?: string;
+  proxyToken?: string;
+}
+
+/** How long to skip the direct route after Open-Meteo refused it (rate limit or block). */
+const DIRECT_COOLDOWN_MS = 60 * 60_000;
+let directBlockedUntil = 0;
+
+/** For tests. */
+export function resetWeatherRoutes() {
+  directBlockedUntil = 0;
+}
+
+async function request(fetchImpl: FetchLike, url: URL, headers: Record<string, string> = {}) {
   try {
-    response = await fetchImpl(url, { signal: AbortSignal.timeout(10_000) });
+    return await fetchImpl(url, { headers, signal: AbortSignal.timeout(10_000) });
   } catch (error) {
     throw new WeatherProviderError(`weather service unreachable: ${(error as Error).message}`);
   }
+}
+
+/** Open-Meteo explains refusals as {"error": true, "reason": "..."}. */
+async function failure(response: Response, via: string) {
+  const body = await response.text().catch(() => "");
+  let reason = body.slice(0, 160);
+  try {
+    reason = (JSON.parse(body) as { reason?: string }).reason ?? reason;
+  } catch {
+    // not JSON; keep the text
+  }
+  return new WeatherProviderError(`weather service answered ${response.status}${via}${reason ? `: ${reason}` : ""}`);
+}
+
+async function getJson(
+  fetchImpl: FetchLike,
+  url: URL,
+  target: "forecast" | "search",
+  route: WeatherRoute,
+): Promise<Record<string, unknown>> {
+  let directError: WeatherProviderError | null = null;
+  if (!route.proxyUrl || Date.now() >= directBlockedUntil) {
+    try {
+      const response = await request(fetchImpl, url);
+      if (response.ok) return (await response.json()) as Record<string, unknown>;
+      directError = await failure(response, "");
+      // Rate limits and blocks are about our (shared) IP; try the other route for a while.
+      if (response.status === 429 || response.status === 403) directBlockedUntil = Date.now() + DIRECT_COOLDOWN_MS;
+    } catch (error) {
+      if (!(error instanceof WeatherProviderError)) throw error;
+      directError = error;
+    }
+  }
+  if (!route.proxyUrl || !route.proxyToken) throw directError!;
+
+  const proxied = new URL(route.proxyUrl);
+  proxied.searchParams.set("target", target);
+  for (const [name, value] of url.searchParams) proxied.searchParams.set(name, value);
+  const response = await request(fetchImpl, proxied, { "x-proxy-token": route.proxyToken });
   if (!response.ok) {
-    throw new WeatherProviderError(`weather service answered ${response.status}`);
+    const proxyError = await failure(response, " via proxy");
+    throw new WeatherProviderError(directError ? `${directError.message}; ${proxyError.message}` : proxyError.message);
   }
   return (await response.json()) as Record<string, unknown>;
 }
 
-export async function fetchForecast(latitude: number, longitude: number, fetchImpl: FetchLike = fetch): Promise<Forecast> {
+export async function fetchForecast(
+  latitude: number,
+  longitude: number,
+  fetchImpl: FetchLike = fetch,
+  route: WeatherRoute = {},
+): Promise<Forecast> {
   const url = new URL(FORECAST_URL);
   url.searchParams.set("latitude", String(latitude));
   url.searchParams.set("longitude", String(longitude));
@@ -93,7 +152,7 @@ export async function fetchForecast(latitude: number, longitude: number, fetchIm
   url.searchParams.set("timezone", "Asia/Kolkata");
   url.searchParams.set("forecast_days", "7");
 
-  const body = await getJson(fetchImpl, url);
+  const body = await getJson(fetchImpl, url, "forecast", route);
   const daily = body.daily as Record<string, unknown[]> | undefined;
   const hourly = body.hourly as Record<string, unknown[]> | undefined;
   const current = body.current as Record<string, unknown> | undefined;
@@ -139,7 +198,7 @@ export async function fetchForecast(latitude: number, longitude: number, fetchIm
 }
 
 /** Villages, towns and cities in India matching the name. */
-export async function searchPlaces(name: string, fetchImpl: FetchLike = fetch): Promise<Place[]> {
+export async function searchPlaces(name: string, fetchImpl: FetchLike = fetch, route: WeatherRoute = {}): Promise<Place[]> {
   const url = new URL(GEOCODE_URL);
   url.searchParams.set("name", name);
   url.searchParams.set("count", "8");
@@ -147,7 +206,7 @@ export async function searchPlaces(name: string, fetchImpl: FetchLike = fetch): 
   url.searchParams.set("countryCode", "IN");
   url.searchParams.set("format", "json");
 
-  const body = await getJson(fetchImpl, url);
+  const body = await getJson(fetchImpl, url, "search", route);
   const results = (body.results as Record<string, unknown>[] | undefined) ?? [];
   return results
     .filter((r) => r.country_code === "IN" && typeof r.latitude === "number" && typeof r.longitude === "number")

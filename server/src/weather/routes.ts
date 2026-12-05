@@ -1,12 +1,22 @@
 import { Router } from "express";
 import { z } from "zod";
 import { farmAdvice } from "./advice.js";
-import { fetchForecast, searchPlaces, WeatherProviderError, type FetchLike, type Forecast, type Place } from "./openMeteo.js";
+import {
+  fetchForecast,
+  searchPlaces,
+  WeatherProviderError,
+  type FetchLike,
+  type Forecast,
+  type Place,
+  type WeatherRoute,
+} from "./openMeteo.js";
 import type { WeatherCache } from "./repository.js";
 
 export interface WeatherDeps {
   cache: WeatherCache;
   fetchImpl?: FetchLike;
+  /** Second route to Open-Meteo when the direct one is refused. */
+  route?: WeatherRoute;
   /** Forecasts younger than this are served from the cache. */
   freshMinutes?: number;
   /** When the weather service is down, cached forecasts up to this age are still served. */
@@ -51,7 +61,7 @@ export function weatherRouter(deps: WeatherDeps) {
     } else {
       try {
         const [cellLat, cellLon] = cell.split(",").map(Number) as [number, number];
-        forecast = await fetchForecast(cellLat, cellLon, fetchImpl);
+        forecast = await fetchForecast(cellLat, cellLon, fetchImpl, deps.route);
         await deps.cache.put(cell, forecast);
       } catch (error) {
         if (!(error instanceof WeatherProviderError)) throw error;
@@ -78,7 +88,7 @@ export function weatherRouter(deps: WeatherDeps) {
       places = hit.places;
     } else {
       try {
-        places = await searchPlaces(q, fetchImpl);
+        places = await searchPlaces(q, fetchImpl, deps.route);
       } catch (error) {
         if (!(error instanceof WeatherProviderError)) throw error;
         log(error.message);

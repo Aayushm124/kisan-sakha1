@@ -45,6 +45,15 @@ if (signer) {
 }
 
 const weatherCache = createWeatherCache(pool);
+const weatherToken = config.WEATHER_PROXY_TOKEN ?? config.GEMINI_PROXY_TOKEN;
+const weatherRoute = weatherToken
+  ? { proxyUrl: config.WEATHER_PROXY_URL ?? `${config.SITE_URL.replace(/\/$/, "")}/api/weather`, proxyToken: weatherToken }
+  : {};
+console.log(
+  weatherRoute.proxyUrl
+    ? `Weather: Open-Meteo, falling back to ${new URL(weatherRoute.proxyUrl).host} when refused`
+    : "Weather: Open-Meteo direct only (set WEATHER_PROXY_TOKEN or GEMINI_PROXY_TOKEN for a fallback route)",
+);
 
 const app = createApp({
   repo: createMandiRepository(pool),
@@ -80,7 +89,7 @@ const app = createApp({
     ? { repo: createAlertRepository(pool), verifyToken, defaultState: config.DEFAULT_STATE }
     : null,
   listings: verifyToken ? { repo: createListingRepository(pool), verifyToken } : null,
-  weather: { cache: weatherCache },
+  weather: { cache: weatherCache, route: weatherRoute },
 });
 
 // Old forecasts are useless; keep the cache table small.

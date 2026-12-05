@@ -1,9 +1,9 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import type { MandiRepository } from "../src/mandi/types.js";
 import { farmAdvice } from "../src/weather/advice.js";
-import { fetchForecast, type DailyWeather } from "../src/weather/openMeteo.js";
+import { fetchForecast, resetWeatherRoutes, type DailyWeather } from "../src/weather/openMeteo.js";
 import { memoryWeatherCache } from "../src/weather/repository.js";
 import { cellOf } from "../src/weather/routes.js";
 
@@ -120,6 +120,7 @@ describe("fetchForecast", () => {
 });
 
 describe("weather API", () => {
+  beforeEach(() => resetWeatherRoutes());
   const appWith = (handler: (url: URL) => Response | Promise<Response>, cache = memoryWeatherCache()) => {
     const fake = fakeFetch(handler);
     const logs: string[] = [];
@@ -194,5 +195,62 @@ describe("weather API", () => {
   it("answers 503 when weather is switched off", async () => {
     const app = createApp({ repo: {} as MandiRepository, defaultState: "Madhya Pradesh", corsOrigins: [] });
     await request(app).get("/api/weather/forecast?lat=22.7&lon=75.9").expect(503);
+  });
+});
+
+describe("fallback route when Open-Meteo refuses Render's shared IP", () => {
+  beforeEach(() => resetWeatherRoutes());
+  const route = { proxyUrl: "https://site.example/api/weather", proxyToken: "token-0123456789abcdef" };
+  const limited = () =>
+    Response.json({ error: true, reason: "Daily API request limit exceeded. Please try again tomorrow." }, { status: 429 });
+
+  it("asks through the proxy, then skips the direct route for a while", async () => {
+    const seen: { host: string; target: string | null; token: string | null }[] = [];
+    const impl = (async (input: string | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const token = (init?.headers as Record<string, string> | undefined)?.["x-proxy-token"] ?? null;
+      seen.push({ host: url.host, target: url.searchParams.get("target"), token });
+      return url.host === "site.example" ? Response.json(openMeteoBody()) : limited();
+    }) as unknown as typeof fetch;
+
+    const forecast = await fetchForecast(22.7, 75.9, impl, route);
+    expect(forecast.daily).toHaveLength(2);
+    expect(seen).toEqual([
+      { host: "api.open-meteo.com", target: null, token: null },
+      { host: "site.example", target: "forecast", token: "token-0123456789abcdef" },
+    ]);
+
+    await fetchForecast(22.7, 75.9, impl, route);
+    expect(seen.slice(2).map((s) => s.host)).toEqual(["site.example"]); // direct skipped during cooldown
+  });
+
+  it("reports Open-Meteo's reason from both routes when both fail", async () => {
+    const impl = (async () => limited()) as unknown as typeof fetch;
+    await expect(fetchForecast(22.7, 75.9, impl, route)).rejects.toThrow(
+      /429: Daily API request limit exceeded.*; weather service answered 429 via proxy/,
+    );
+  });
+
+  it("without a proxy, says why the direct call failed", async () => {
+    const impl = (async () => limited()) as unknown as typeof fetch;
+    await expect(fetchForecast(22.7, 75.9, impl)).rejects.toThrow("weather service answered 429: Daily API request limit exceeded");
+  });
+
+  it("uses the proxy for place search too", async () => {
+    const impl = (async (input: string | URL) => {
+      const url = new URL(String(input));
+      if (url.host !== "site.example") return limited();
+      expect(url.searchParams.get("target")).toBe("search");
+      expect(url.searchParams.get("countryCode")).toBe("IN");
+      return Response.json({ results: [{ id: 1, name: "Indore", latitude: 22.7, longitude: 75.8, country_code: "IN", admin1: "Madhya Pradesh" }] });
+    }) as unknown as typeof fetch;
+    const app = createApp({
+      repo: {} as MandiRepository,
+      defaultState: "Madhya Pradesh",
+      corsOrigins: [],
+      weather: { cache: memoryWeatherCache(), fetchImpl: impl, route, log: () => {} },
+    });
+    const res = await request(app).get("/api/weather/places?q=Indore").expect(200);
+    expect(res.body.places[0].name).toBe("Indore");
   });
 });

@@ -12,6 +12,9 @@
     },
     "api/send-email.ts": {
       "maxDuration": 30
+    },
+    "api/weather.ts": {
+      "maxDuration": 30
     }
   },
   "rewrites": [

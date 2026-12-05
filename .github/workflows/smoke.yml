@@ -83,6 +83,19 @@ jobs:
             || { echo "::error::price outlook endpoint is not working"; exit 1; }
           echo "days of history: $(echo "$body" | jq '.history | length'), outlook: $(echo "$body" | jq -c '.outlook | if . then {direction, changePct, confidence, backtest} else null end')"
 
+      - name: Weather fallback route (Vercel) reaches Open-Meteo
+        env:
+          TOKEN: ${{ secrets.AGMARKNET_PROXY_TOKEN }}
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE/api/weather?target=forecast&latitude=22.7&longitude=75.9")
+          echo "weather proxy without token -> $code"; [ "$code" = 401 ]
+          if [ -z "$TOKEN" ]; then echo "::warning::AGMARKNET_PROXY_TOKEN not available; skipping the proxied call"; exit 0; fi
+          body=$(curl -s -w "\n%{http_code}" -H "x-proxy-token: $TOKEN" \
+            "$SITE/api/weather?target=forecast&latitude=22.7&longitude=75.9&daily=weather_code&forecast_days=1&timezone=Asia%2FKolkata")
+          code=$(echo "$body" | tail -1); echo "weather proxy -> $code $(echo "$body" | head -1 | head -c 200)"
+          if [ "$code" = 401 ]; then echo "::warning::Vercel's proxy token differs from AGMARKNET_PROXY_TOKEN"; exit 0; fi
+          [ "$code" = 200 ] || { echo "::error::Open-Meteo refused the Vercel route too"; exit 1; }
+
       - name: Weather reaches Open-Meteo and gives farm advice
         run: |
           body=$(curl -s --max-time 90 "$SITE/backend/weather/forecast?lat=22.72&lon=75.86")
