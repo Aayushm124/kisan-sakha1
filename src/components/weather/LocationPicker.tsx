@@ -4,7 +4,7 @@ import { Crosshair, Loader2, MapPin, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { placeLabel, weatherApi, type Place } from "@/lib/weatherApi";
+import { districtOf, placeLabel, weatherApi, type Place } from "@/lib/weatherApi";
 import { useI18n } from "@/i18n/context";
 import { useNames } from "@/i18n/names";
 
@@ -125,7 +125,7 @@ export function LocationPicker({ current, onChoose }: LocationPickerProps) {
                     <span className="font-medium text-foreground">{place.name}</span>
                     <span className="text-muted-foreground">
                       {" "}
-                      {[place.district !== place.name ? place.district : null, place.state ? names.state(place.state) : null]
+                      {[districtOf(place), place.state ? names.state(place.state) : null]
                         .filter(Boolean)
                         .join(", ")}
                     </span>
