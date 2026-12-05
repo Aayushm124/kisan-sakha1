@@ -5,6 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { placeLabel, weatherApi, type Place } from "@/lib/weatherApi";
+import { useI18n } from "@/i18n/context";
+import { useNames } from "@/i18n/names";
+
+/** Label stored for "use my location", shown in the site language. */
+export const YOUR_LOCATION = "__my_location__";
 
 export interface ChosenPlace {
   label: string;
@@ -18,6 +23,8 @@ interface LocationPickerProps {
 }
 
 export function LocationPicker({ current, onChoose }: LocationPickerProps) {
+  const { t, errorText } = useI18n();
+  const names = useNames();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -48,7 +55,7 @@ export function LocationPicker({ current, onChoose }: LocationPickerProps) {
 
   const useMyLocation = () => {
     if (!("geolocation" in navigator)) {
-      setLocateError("This browser can't share your location. Search for your village or town instead.");
+      setLocateError(t("weather.picker.noGeo"));
       return;
     }
     setLocating(true);
@@ -56,15 +63,12 @@ export function LocationPicker({ current, onChoose }: LocationPickerProps) {
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocating(false);
-        onChoose({ label: "Your location", latitude: position.coords.latitude, longitude: position.coords.longitude });
+        // Stored as a marker, so the label follows the language.
+        onChoose({ label: YOUR_LOCATION, latitude: position.coords.latitude, longitude: position.coords.longitude });
       },
       (error) => {
         setLocating(false);
-        setLocateError(
-          error.code === error.PERMISSION_DENIED
-            ? "Location permission was blocked. Search for your village or town instead."
-            : "Couldn't find your location. Search for your village or town instead.",
-        );
+        setLocateError(error.code === error.PERMISSION_DENIED ? t("weather.picker.blocked") : t("weather.picker.failed"));
       },
       { enableHighAccuracy: false, timeout: 15_000, maximumAge: 600_000 },
     );
@@ -78,8 +82,10 @@ export function LocationPicker({ current, onChoose }: LocationPickerProps) {
         <div className="flex items-center gap-2 min-w-0 md:flex-1">
           <MapPin className="w-5 h-5 text-primary shrink-0" />
           <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">Weather for</p>
-            <p className="font-semibold text-foreground truncate">{current?.label ?? "Choose your village or town"}</p>
+            <p className="text-xs text-muted-foreground">{t("weather.picker.for")}</p>
+            <p className="font-semibold text-foreground truncate">
+              {!current ? t("weather.picker.choose") : current.label === YOUR_LOCATION || current.label === "Your location" ? t("weather.picker.yourLocation") : current.label}
+            </p>
           </div>
         </div>
 
@@ -92,9 +98,9 @@ export function LocationPicker({ current, onChoose }: LocationPickerProps) {
               setOpen(true);
             }}
             onFocus={() => setOpen(true)}
-            placeholder="Search village, town or city"
+            placeholder={t("weather.picker.search")}
             className="pl-9 bg-background"
-            aria-label="Search for a place"
+            aria-label={t("weather.picker.searchLabel")}
             role="combobox"
             aria-expanded={open && debounced.length >= 2}
           />
@@ -102,10 +108,10 @@ export function LocationPicker({ current, onChoose }: LocationPickerProps) {
             <div className="absolute z-20 mt-1 w-full bg-popover border border-border rounded-lg shadow-lg overflow-hidden" role="listbox">
               {search.isFetching && !places.length ? (
                 <p className="px-3 py-2 text-sm text-muted-foreground flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Searching…
+                  <Loader2 className="w-4 h-4 animate-spin" /> {t("weather.picker.searching")}
                 </p>
               ) : search.isError ? (
-                <p className="px-3 py-2 text-sm text-destructive">{search.error.message}</p>
+                <p className="px-3 py-2 text-sm text-destructive">{errorText(search.error)}</p>
               ) : places.length ? (
                 places.map((place) => (
                   <button
@@ -119,12 +125,14 @@ export function LocationPicker({ current, onChoose }: LocationPickerProps) {
                     <span className="font-medium text-foreground">{place.name}</span>
                     <span className="text-muted-foreground">
                       {" "}
-                      {[place.district !== place.name ? place.district : null, place.state].filter(Boolean).join(", ")}
+                      {[place.district !== place.name ? place.district : null, place.state ? names.state(place.state) : null]
+                        .filter(Boolean)
+                        .join(", ")}
                     </span>
                   </button>
                 ))
               ) : (
-                <p className="px-3 py-2 text-sm text-muted-foreground">No places in India match "{debounced}".</p>
+                <p className="px-3 py-2 text-sm text-muted-foreground">{t("weather.picker.noMatch", { query: debounced })}</p>
               )}
             </div>
           )}
@@ -132,7 +140,7 @@ export function LocationPicker({ current, onChoose }: LocationPickerProps) {
 
         <Button variant="outline" onClick={useMyLocation} disabled={locating} className="shrink-0">
           {locating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crosshair className="w-4 h-4" />}
-          Use my location
+          {t("weather.picker.myLocation")}
         </Button>
       </div>
       {locateError && <p className="text-sm text-destructive mt-2">{locateError}</p>}

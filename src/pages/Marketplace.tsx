@@ -17,12 +17,16 @@ import { useSession } from "@/hooks/useSession";
 import { loginPath } from "@/lib/authRedirect";
 import { CATEGORIES, listingsApi, type BrowseParams } from "@/lib/listingsApi";
 import { DEFAULT_STATE } from "@/lib/mandiApi";
+import { useI18n } from "@/i18n/context";
+import { useNames } from "@/i18n/names";
 
 const PAGE = 12;
 
 export default function Marketplace() {
   const { user } = useSession();
   const navigate = useNavigate();
+  const { t, errorText } = useI18n();
+  const names = useNames();
   const [selling, setSelling] = useState(false);
   const [category, setCategory] = useState("all");
   const [state, setState] = useState("all");
@@ -58,53 +62,53 @@ export default function Marketplace() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
                 className="pl-10 bg-card"
-                placeholder="Search crop, variety or district…"
+                placeholder={t("market.browse.search")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                aria-label="Search listings"
+                aria-label={t("market.browse.searchLabel")}
                 maxLength={80}
               />
             </div>
             <div className="grid grid-cols-2 gap-2 md:flex">
               <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger className="md:w-40 bg-card" aria-label="Category">
+                <SelectTrigger className="md:w-40 bg-card" aria-label={t("market.browse.category")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All categories</SelectItem>
+                  <SelectItem value="all">{t("market.browse.allCategories")}</SelectItem>
                   {CATEGORIES.map((c) => (
                     <SelectItem key={c} value={c}>
-                      {c}
+                      {t(`market.categories.${c}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <Select value={state} onValueChange={setState}>
-                <SelectTrigger className="md:w-44 bg-card" aria-label="State">
+                <SelectTrigger className="md:w-44 bg-card" aria-label={t("market.browse.state")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All states</SelectItem>
+                  <SelectItem value="all">{t("market.browse.allStates")}</SelectItem>
                   {(facets.data?.states ?? []).map((s) => (
                     <SelectItem key={s} value={s}>
-                      {s}
+                      {names.state(s)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
               <Select value={sort} onValueChange={(v) => setSort(v as BrowseParams["sort"])}>
-                <SelectTrigger className="col-span-2 md:col-span-1 md:w-40 bg-card" aria-label="Sort">
+                <SelectTrigger className="col-span-2 md:col-span-1 md:w-40 bg-card" aria-label={t("market.browse.sort")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="newest">Newest</SelectItem>
-                  <SelectItem value="price_asc">Price: low to high</SelectItem>
-                  <SelectItem value="price_desc">Price: high to low</SelectItem>
+                  <SelectItem value="newest">{t("market.browse.newest")}</SelectItem>
+                  <SelectItem value="price_asc">{t("market.browse.priceAsc")}</SelectItem>
+                  <SelectItem value="price_desc">{t("market.browse.priceDesc")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <Button onClick={startSelling} className="md:ml-2">
-              <Plus className="w-4 h-4" /> Sell produce
+              <Plus className="w-4 h-4" /> {t("market.browse.sell")}
             </Button>
           </div>
 
@@ -113,7 +117,7 @@ export default function Marketplace() {
           {listings.isError && (
             <div className="flex gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4" role="alert">
               <AlertCircle className="w-5 h-5 text-destructive shrink-0" />
-              <p className="text-sm">Couldn't load listings: {listings.error.message}</p>
+              <p className="text-sm">{t("market.browse.loadFailed", { message: errorText(listings.error) })}</p>
             </div>
           )}
 
@@ -125,18 +129,16 @@ export default function Marketplace() {
             </div>
           ) : items.length === 0 && !listings.isError ? (
             <div className="rounded-xl border border-dashed border-border p-10 text-center">
-              <p className="text-muted-foreground">No listings match. Be the first to list your produce.</p>
+              <p className="text-muted-foreground">{t("market.browse.empty")}</p>
               <Button className="mt-4" onClick={startSelling}>
-                Sell produce
+                {t("market.browse.sell")}
               </Button>
             </div>
           ) : (
             <>
               <p className="text-sm text-muted-foreground">
-                {total} {total === 1 ? "listing" : "listings"}
-                {items.some((l) => l.isSample) && (
-                  <> · Listings marked <strong>Sample</strong> are examples that show how the marketplace works.</>
-                )}
+                {t("market.browse.count", { count: total })}
+                {items.some((l) => l.isSample) && <> · {t("market.browse.sampleNote")}</>}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                 {items.map((listing) => (
@@ -146,7 +148,7 @@ export default function Marketplace() {
               {listings.hasNextPage && (
                 <div className="text-center">
                   <Button variant="outline" onClick={() => listings.fetchNextPage()} disabled={listings.isFetchingNextPage}>
-                    {listings.isFetchingNextPage ? "Loading…" : "Show more"}
+                    {listings.isFetchingNextPage ? t("market.browse.loadingMore") : t("market.browse.showMore")}
                   </Button>
                 </div>
               )}
@@ -155,11 +157,11 @@ export default function Marketplace() {
 
           {!user && (
             <p className="text-sm text-muted-foreground text-center">
-              Have produce to sell?{" "}
+              {t("market.browse.haveProduce")}{" "}
               <Link to={loginPath("/marketplace")} className="text-primary underline underline-offset-4">
-                Log in
+                {t("market.browse.logIn")}
               </Link>{" "}
-              to post a free listing.
+              {t("market.browse.toPost")}
             </p>
           )}
         </div>

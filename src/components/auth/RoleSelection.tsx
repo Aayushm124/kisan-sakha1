@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Tractor, ShoppingBag } from "lucide-react";
 import type { UserRole } from "@/pages/Auth";
+import { useI18n } from "@/i18n/context";
 
 interface RoleSelectionProps {
   onSelectRole: (role: UserRole) => void;
@@ -9,21 +10,18 @@ interface RoleSelectionProps {
 const roles = [
   {
     id: "farmer" as UserRole,
-    title: "I'm a Farmer",
-    description: "Grow and sell your crops, access mandi prices, and get AI-powered crop disease detection",
     icon: Tractor,
     gradient: "from-primary to-secondary",
   },
   {
     id: "consumer" as UserRole,
-    title: "I'm a Consumer",
-    description: "Buy fresh produce directly from farmers at the best prices",
     icon: ShoppingBag,
     gradient: "from-secondary to-accent",
   },
 ];
 
 export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
+  const { t } = useI18n();
   return (
     <motion.div
       key="role-selection"
@@ -34,10 +32,10 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
     >
       <div className="text-center mb-10">
         <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-3">
-          Welcome to Kisan Sakha
+          {t("auth.roles.title")}
         </h1>
         <p className="text-muted-foreground text-lg">
-          Tell us who you are to get started
+          {t("auth.roles.subtitle")}
         </p>
       </div>
 
@@ -61,14 +59,14 @@ export function RoleSelection({ onSelectRole }: RoleSelectionProps) {
             </div>
             
             <h2 className="text-xl font-semibold text-foreground mb-2">
-              {role.title}
+              {t(`auth.roles.${role.id}`)}
             </h2>
             <p className="text-muted-foreground text-sm">
-              {role.description}
+              {t(`auth.roles.${role.id}Body`)}
             </p>
 
             <div className="mt-6 flex items-center text-primary font-medium text-sm">
-              Continue
+              {t("auth.roles.continue")}
               <svg
                 className="w-4 h-4 ml-2 transform group-hover:translate-x-1 transition-transform"
                 fill="none"

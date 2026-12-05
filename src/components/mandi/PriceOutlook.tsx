@@ -7,6 +7,9 @@ import { useMandiFilters, useMandiForecast } from "@/hooks/useMandi";
 import { formatDate, formatRupees } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PriceOutlook as Outlook } from "@/lib/mandiApi";
+import { useI18n } from "@/i18n/context";
+import { useNames } from "@/i18n/names";
+import type { MessageKey } from "@/i18n/messages";
 
 const PREFERRED_CROPS = ["Soyabean", "Wheat", "Gram", "Paddy(Common)", "Maize", "Mustard", "Onion"];
 const HISTORY_SHOWN = 30;
@@ -20,13 +23,14 @@ interface PriceOutlookProps {
 const short = (date: string) => formatDate(date, { day: "numeric", month: "short" });
 
 function Headline({ outlook }: { outlook: Outlook }) {
+  const { t } = useI18n();
   const pct = Math.abs(outlook.changePct).toFixed(1);
   const { icon: Icon, text, tone } =
     outlook.direction === "up"
-      ? { icon: ArrowUpRight, text: `Likely to rise about ${pct}%`, tone: "text-primary bg-primary/10" }
+      ? { icon: ArrowUpRight, text: t("mandi.outlook.up", { pct }), tone: "text-primary bg-primary/10" }
       : outlook.direction === "down"
-        ? { icon: ArrowDownRight, text: `Likely to fall about ${pct}%`, tone: "text-destructive bg-destructive/10" }
-        : { icon: ArrowRight, text: "Likely to stay about the same", tone: "text-muted-foreground bg-muted" };
+        ? { icon: ArrowDownRight, text: t("mandi.outlook.down", { pct }), tone: "text-destructive bg-destructive/10" }
+        : { icon: ArrowRight, text: t("mandi.outlook.flat"), tone: "text-muted-foreground bg-muted" };
   const end = outlook.forecast[outlook.forecast.length - 1]!;
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -34,21 +38,27 @@ function Headline({ outlook }: { outlook: Outlook }) {
         <Icon className="w-5 h-5" /> {text}
       </span>
       <p className="text-sm text-muted-foreground">
-        Around <strong className="text-foreground">{formatRupees(end.price)}</strong>/quintal by {short(end.date)}, most
-        likely between {formatRupees(end.low)} and {formatRupees(end.high)}.
+        {t("mandi.outlook.around", {
+          price: formatRupees(end.price),
+          date: short(end.date),
+          low: formatRupees(end.low),
+          high: formatRupees(end.high),
+        })}
       </p>
     </div>
   );
 }
 
-const CONFIDENCE: Record<Outlook["confidence"], { label: string; className: string }> = {
-  high: { label: "High confidence", className: "bg-primary/10 text-primary" },
-  medium: { label: "Medium confidence", className: "bg-secondary/20 text-secondary-foreground" },
-  low: { label: "Low confidence", className: "bg-muted text-muted-foreground" },
+const CONFIDENCE: Record<Outlook["confidence"], { label: MessageKey; className: string }> = {
+  high: { label: "mandi.outlook.high", className: "bg-primary/10 text-primary" },
+  medium: { label: "mandi.outlook.medium", className: "bg-secondary/20 text-secondary-foreground" },
+  low: { label: "mandi.outlook.low", className: "bg-muted text-muted-foreground" },
 };
 
 export function PriceOutlook({ state, crop }: PriceOutlookProps) {
   const { data: filters } = useMandiFilters(state);
+  const { t } = useI18n();
+  const names = useNames();
   const [chosen, setChosen] = useState("");
   const [variety, setVariety] = useState("");
   useEffect(() => setChosen(""), [state]);
@@ -78,7 +88,7 @@ export function PriceOutlook({ state, crop }: PriceOutlookProps) {
   }, [data, outlook]);
 
   const shownVariety = data?.variety ?? variety;
-  const varietyLabel = (v: string) => (v === "all" ? "All varieties" : v || "Unspecified variety");
+  const varietyLabel = (v: string) => (v === "all" ? t("mandi.best.allVarieties") : v || t("mandi.best.unspecified"));
 
   return (
     <section className="bg-card rounded-xl shadow-card border border-border p-4 md:p-6">
@@ -86,19 +96,19 @@ export function PriceOutlook({ state, crop }: PriceOutlookProps) {
         <div className="flex items-center gap-2">
           <LineChartIcon className="w-5 h-5 text-primary" />
           <div>
-            <h3 className="font-display text-lg font-semibold text-foreground">Price outlook: next 7 days</h3>
-            <p className="text-xs text-muted-foreground">Typical price across mandis in {state}, from its recent history</p>
+            <h3 className="font-display text-lg font-semibold text-foreground">{t("mandi.outlook.title")}</h3>
+            <p className="text-xs text-muted-foreground">{t("mandi.outlook.subtitle", { state: names.state(state) })}</p>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
           <Select value={commodity} onValueChange={setChosen} disabled={!commodities.length}>
-            <SelectTrigger className="sm:w-44 bg-background" aria-label="Crop for outlook">
-              <SelectValue placeholder="Choose crop" />
+            <SelectTrigger className="sm:w-44 bg-background" aria-label={t("mandi.outlook.cropLabel")}>
+              <SelectValue placeholder={t("mandi.best.chooseCrop")} />
             </SelectTrigger>
             <SelectContent>
               {commodities.map((c) => (
                 <SelectItem key={c} value={c}>
-                  {c}
+                  {names.crop(c)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -108,8 +118,8 @@ export function PriceOutlook({ state, crop }: PriceOutlookProps) {
             onValueChange={(v) => setVariety(v === "__none__" ? "" : v)}
             disabled={!data?.varieties.length}
           >
-            <SelectTrigger className="sm:w-44 bg-background" aria-label="Variety for outlook">
-              <SelectValue placeholder="Variety" />
+            <SelectTrigger className="sm:w-44 bg-background" aria-label={t("mandi.outlook.varietyLabel")}>
+              <SelectValue placeholder={t("mandi.best.variety")} />
             </SelectTrigger>
             <SelectContent>
               {data?.varieties.map((v) => (
@@ -117,7 +127,7 @@ export function PriceOutlook({ state, crop }: PriceOutlookProps) {
                   {varietyLabel(v.variety)} ({v.markets})
                 </SelectItem>
               ))}
-              <SelectItem value="all">All varieties, averaged</SelectItem>
+              <SelectItem value="all">{t("mandi.best.allAveraged")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -126,17 +136,16 @@ export function PriceOutlook({ state, crop }: PriceOutlookProps) {
       {isLoading ? (
         <Skeleton className="h-80 w-full" />
       ) : isError ? (
-        <p className="text-sm text-muted-foreground">Couldn't load the outlook.</p>
+        <p className="text-sm text-muted-foreground">{t("mandi.outlook.loadFailed")}</p>
       ) : !data?.history.length ? (
-        <p className="text-sm text-muted-foreground">No prices for {commodity} in {state} recently.</p>
+        <p className="text-sm text-muted-foreground">{t("mandi.outlook.none", { crop: names.crop(commodity), state: names.state(state) })}</p>
       ) : (
         <div className="space-y-4">
           {outlook ? (
             <Headline outlook={outlook} />
           ) : (
             <p className="text-sm text-muted-foreground rounded-lg bg-muted/60 p-3">
-              Not enough price history for an outlook yet: it needs {data.minDays} days of reports and has{" "}
-              {data.history.length}. It will appear as more days come in.
+              {t("mandi.outlook.notEnough", { need: data.minDays, have: data.history.length })}
             </p>
           )}
 
@@ -163,13 +172,13 @@ export function PriceOutlook({ state, crop }: PriceOutlookProps) {
                   labelFormatter={(date: string) => formatDate(date)}
                   formatter={(value: number | [number, number], name: string) =>
                     Array.isArray(value)
-                      ? [`${formatRupees(value[0])} – ${formatRupees(value[1])}`, "Likely range"]
-                      : [`${formatRupees(value)} / qtl`, name]
+                      ? [`${formatRupees(value[0])} – ${formatRupees(value[1])}`, t("mandi.outlook.range")]
+                      : [t("mandi.trend.perQuintal", { price: formatRupees(value) }), name]
                   }
                 />
-                <Area dataKey="range" name="Likely range" stroke="none" fill="hsl(38, 75%, 55%)" fillOpacity={0.2} isAnimationActive={false} />
-                <Line dataKey="price" name="Price" stroke="hsl(145, 45%, 28%)" strokeWidth={2} dot={false} connectNulls />
-                <Line dataKey="forecast" name="Outlook" stroke="hsl(38, 75%, 45%)" strokeWidth={2} strokeDasharray="6 4" dot={false} connectNulls />
+                <Area dataKey="range" name={t("mandi.outlook.range")} stroke="none" fill="hsl(38, 75%, 55%)" fillOpacity={0.2} isAnimationActive={false} />
+                <Line dataKey="price" name={t("mandi.outlook.price")} stroke="hsl(145, 45%, 28%)" strokeWidth={2} dot={false} connectNulls />
+                <Line dataKey="forecast" name={t("mandi.outlook.outlook")} stroke="hsl(38, 75%, 45%)" strokeWidth={2} strokeDasharray="6 4" dot={false} connectNulls />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -177,21 +186,24 @@ export function PriceOutlook({ state, crop }: PriceOutlookProps) {
           {outlook && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span className={cn("rounded-full px-2 py-0.5 font-medium", CONFIDENCE[outlook.confidence].className)}>
-                {CONFIDENCE[outlook.confidence].label}
+                {t(CONFIDENCE[outlook.confidence].label)}
               </span>
               {outlook.backtest ? (
                 <span>
-                  Tested on the last {outlook.backtest.samples} days: off by {outlook.backtest.mape}% on average (guessing
-                  "no change" was off by {outlook.backtest.naiveMape}%). Based on {data.history.length} days of prices.
+                  {t("mandi.outlook.tested", {
+                    samples: outlook.backtest.samples,
+                    mape: outlook.backtest.mape,
+                    naive: outlook.backtest.naiveMape,
+                    days: data.history.length,
+                  })}
                 </span>
               ) : (
-                <span>Only {data.history.length} days of prices so far, too few to test how accurate this is.</span>
+                <span>{t("mandi.outlook.untested", { days: data.history.length })}</span>
               )}
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            This only looks at past prices. Rain, arrivals at the mandi, MSP and export rules can change prices quickly,
-            so use it as a guide, not a promise.
+            {t("mandi.outlook.caveat")}
           </p>
         </div>
       )}

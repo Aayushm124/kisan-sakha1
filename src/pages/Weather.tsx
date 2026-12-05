@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LocationPicker, type ChosenPlace } from "@/components/weather/LocationPicker";
 import { CurrentConditions, DailyForecast, FarmAdvice } from "@/components/weather/ForecastView";
 import { placeLabel, weatherApi } from "@/lib/weatherApi";
+import { useI18n } from "@/i18n/context";
 
 const STORAGE_KEY = "kisan:weather-place";
 
@@ -39,6 +40,7 @@ function mandiDistrict() {
 }
 
 export default function Weather() {
+  const { t, errorText } = useI18n();
   const [place, setPlace] = useState<ChosenPlace | null>(loadPlace);
   const [guessing, setGuessing] = useState(() => !loadPlace() && Boolean(mandiDistrict()));
 
@@ -76,12 +78,11 @@ export default function Weather() {
       <section className="pt-28 pb-8 md:pt-32 bg-gradient-to-b from-sky/10 to-background">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky/10 text-sky text-sm font-medium">
-            <CloudSun className="w-4 h-4" /> Weather & farm advice
+            <CloudSun className="w-4 h-4" /> {t("weather.header.badge")}
           </div>
-          <h1 className="font-display text-3xl md:text-5xl font-bold text-foreground mt-4">Weather for your farm</h1>
+          <h1 className="font-display text-3xl md:text-5xl font-bold text-foreground mt-4">{t("weather.header.title")}</h1>
           <p className="text-muted-foreground mt-3 max-w-2xl">
-            A 7-day forecast for your village or town, with plain advice on when to spray, irrigate and protect your
-            crops.
+            {t("weather.header.body")}
           </p>
         </div>
       </section>
@@ -93,13 +94,13 @@ export default function Weather() {
           {!place && !guessing ? (
             <div className="text-center py-16 text-muted-foreground">
               <MapPin className="w-10 h-10 mx-auto mb-3 text-primary" />
-              <p>Search for your village or town above, or use your location, to see the forecast.</p>
+              <p>{t("weather.page.empty")}</p>
             </div>
           ) : forecast.isError ? (
             <div className="flex flex-col items-center text-center py-12 gap-3">
               <AlertCircle className="w-8 h-8 text-destructive" />
-              <p className="text-muted-foreground">{forecast.error.message}</p>
-              <Button variant="outline" onClick={() => forecast.refetch()}>Try again</Button>
+              <p className="text-muted-foreground">{errorText(forecast.error)}</p>
+              <Button variant="outline" onClick={() => forecast.refetch()}>{t("common.actions.tryAgain")}</Button>
             </div>
           ) : !forecast.data ? (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" aria-busy="true">
@@ -120,11 +121,11 @@ export default function Weather() {
           )}
 
           <p className="text-xs text-muted-foreground">
-            Weather data by{" "}
+            {t("weather.page.credit")}{" "}
             <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">
               Open-Meteo.com
             </a>{" "}
-            (CC BY 4.0). Forecasts can be wrong, especially more than 3 days ahead.
+            {t("weather.page.creditEnd")}
           </p>
         </div>
       </section>

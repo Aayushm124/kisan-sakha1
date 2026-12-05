@@ -3,6 +3,7 @@ import { History, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { diagnosisApi, type Diagnosis } from "@/lib/diagnosisApi";
+import { useI18n } from "@/i18n/context";
 
 function Thumbnail({ id }: { id: string }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -38,11 +39,13 @@ interface ScanHistoryProps {
 }
 
 export function ScanHistory({ items, loading, selectedId, onSelect, onDelete }: ScanHistoryProps) {
+  const { t, locale } = useI18n();
+  const day = (iso: string) => new Date(iso).toLocaleDateString(locale);
   return (
     <section className="bg-card rounded-xl shadow-card border border-border p-5 md:p-6">
       <div className="flex items-center gap-2 mb-4">
         <History className="w-5 h-5 text-primary" />
-        <h2 className="font-display text-lg font-semibold text-foreground">Your past scans</h2>
+        <h2 className="font-display text-lg font-semibold text-foreground">{t("disease.history.title")}</h2>
       </div>
 
       {loading && (
@@ -54,7 +57,7 @@ export function ScanHistory({ items, loading, selectedId, onSelect, onDelete }: 
       )}
 
       {items && items.length === 0 && (
-        <p className="text-sm text-muted-foreground">Your scans will appear here.</p>
+        <p className="text-sm text-muted-foreground">{t("disease.history.empty")}</p>
       )}
 
       <ul className="space-y-2">
@@ -73,7 +76,7 @@ export function ScanHistory({ items, loading, selectedId, onSelect, onDelete }: 
                   {item.result.diagnosis.name}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {[item.result.crop ?? item.cropHint, new Date(item.createdAt).toLocaleDateString("en-IN")]
+                  {[item.result.crop ?? item.cropHint, day(item.createdAt)]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
@@ -82,7 +85,7 @@ export function ScanHistory({ items, loading, selectedId, onSelect, onDelete }: 
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Delete scan from ${new Date(item.createdAt).toLocaleDateString("en-IN")}`}
+              aria-label={t("disease.history.delete", { date: day(item.createdAt) })}
               onClick={() => onDelete(item)}
             >
               <Trash2 className="w-4 h-4 text-muted-foreground" />

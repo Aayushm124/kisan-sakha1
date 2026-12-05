@@ -14,18 +14,19 @@ import { useToast } from "@/hooks/use-toast";
 import { loginPath } from "@/lib/authRedirect";
 import { compressImage } from "@/lib/compressImage";
 import { diagnosisApi, type Diagnosis } from "@/lib/diagnosisApi";
+import { useI18n } from "@/i18n/context";
 
 function Header() {
+  const { t } = useI18n();
   return (
     <section className="pt-28 pb-8 md:pt-32 bg-gradient-to-b from-primary/10 to-background">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium">
-          <ScanLine className="w-4 h-4" /> AI Crop Doctor
+          <ScanLine className="w-4 h-4" /> {t("disease.header.badge")}
         </div>
-        <h1 className="font-display text-3xl md:text-5xl font-bold text-foreground mt-4">Crop Disease Detection</h1>
+        <h1 className="font-display text-3xl md:text-5xl font-bold text-foreground mt-4">{t("disease.header.title")}</h1>
         <p className="text-muted-foreground mt-3 max-w-2xl">
-          Upload a photo of a sick plant and get a likely diagnosis with organic and chemical treatment options, in
-          English or Hindi.
+          {t("disease.header.body")}
         </p>
       </div>
     </section>
@@ -36,6 +37,7 @@ export default function DiseaseDetection() {
   const { user, loading: sessionLoading } = useSession();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { t, errorText } = useI18n();
   const [selected, setSelected] = useState<Diagnosis | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | undefined>();
   const resultRef = useRef<HTMLDivElement>(null);
@@ -60,9 +62,9 @@ export default function DiseaseDetection() {
     onSuccess: (_data, diagnosis) => {
       if (selected?.id === diagnosis.id) setSelected(null);
       queryClient.invalidateQueries({ queryKey: ["diagnoses"] });
-      toast({ title: "Scan deleted" });
+      toast({ title: t("disease.page.deleted") });
     },
-    onError: (error) => toast({ title: "Could not delete", description: error.message, variant: "destructive" }),
+    onError: (error) => toast({ title: t("disease.page.deleteFailed"), description: errorText(error), variant: "destructive" }),
   });
 
   // On phones the result sits below the form and history; bring it into view.
@@ -98,12 +100,12 @@ export default function DiseaseDetection() {
     body = (
       <div className="bg-card rounded-xl shadow-card border border-border p-8 text-center max-w-lg mx-auto">
         <LogIn className="w-10 h-10 text-primary mx-auto" />
-        <h2 className="font-display text-xl font-semibold mt-4">Log in to check your crops</h2>
+        <h2 className="font-display text-xl font-semibold mt-4">{t("disease.page.loginTitle")}</h2>
         <p className="text-muted-foreground mt-2">
-          A free account keeps a history of your scans so you can track how a disease develops.
+          {t("disease.page.loginBody")}
         </p>
         <Button asChild className="mt-6">
-          <Link to={loginPath("/disease-detection")}>Log in or sign up</Link>
+          <Link to={loginPath("/disease-detection")}>{t("disease.page.loginButton")}</Link>
         </Button>
       </div>
     );
@@ -124,7 +126,7 @@ export default function DiseaseDetection() {
           {scan.isError && (
             <div className="flex gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 mb-6" role="alert">
               <AlertCircle className="w-5 h-5 text-destructive shrink-0" />
-              <p className="text-sm text-foreground">{scan.error.message}</p>
+              <p className="text-sm text-foreground">{errorText(scan.error)}</p>
             </div>
           )}
           {scan.isPending ? (
@@ -132,14 +134,14 @@ export default function DiseaseDetection() {
               <Skeleton className="h-48 w-full rounded-xl" />
               <Skeleton className="h-72 w-full rounded-xl" />
               <p className="text-sm text-muted-foreground text-center">
-                Looking closely at your photo. This usually takes 5 to 15 seconds.
+                {t("disease.page.analysing")}
               </p>
             </div>
           ) : selected ? (
             <DiagnosisResultCard diagnosis={selected} imageUrl={selectedImage} />
           ) : (
             <div className="rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground">
-              Your diagnosis will appear here.
+              {t("disease.page.placeholder")}
             </div>
           )}
         </div>

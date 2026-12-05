@@ -13,6 +13,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMandiTrend } from "@/hooks/useMandi";
 import { formatDate, formatRupees } from "@/lib/format";
+import { useI18n } from "@/i18n/context";
+import { useNames } from "@/i18n/names";
 
 const DAYS = 7;
 const LINE_COLOURS = ["hsl(145, 45%, 28%)", "hsl(38, 75%, 55%)", "hsl(200, 55%, 45%)", "hsl(25, 35%, 35%)"];
@@ -24,6 +26,8 @@ interface PriceTrendChartProps {
 }
 
 export function PriceTrendChart({ state, selectedDistrict, selectedCrop }: PriceTrendChartProps) {
+  const { t } = useI18n();
+  const names = useNames();
   const { data, isLoading, isError } = useMandiTrend({
     state,
     district: selectedDistrict,
@@ -43,13 +47,12 @@ export function PriceTrendChart({ state, selectedDistrict, selectedCrop }: Price
   }, [data]);
 
   const commodities = data?.commodities ?? [];
-  const place = selectedDistrict === "all" ? `all reporting mandis in ${state}` : `mandis in ${selectedDistrict}`;
 
   return (
     <div className="bg-card rounded-xl shadow-card border border-border p-4 md:p-6 h-full">
       <div className="flex items-center gap-2 mb-6">
         <TrendingUp className="w-5 h-5 text-primary" />
-        <h3 className="font-display text-lg font-semibold text-foreground">{DAYS}-Day Price Trend</h3>
+        <h3 className="font-display text-lg font-semibold text-foreground">{t("mandi.trend.title", { days: DAYS })}</h3>
       </div>
 
       <div className="h-[300px]">
@@ -57,11 +60,11 @@ export function PriceTrendChart({ state, selectedDistrict, selectedCrop }: Price
           <Skeleton className="h-full w-full" />
         ) : isError ? (
           <p className="h-full flex items-center justify-center text-sm text-muted-foreground">
-            Couldn't load the trend.
+            {t("mandi.trend.loadFailed")}
           </p>
         ) : chartData.length === 0 ? (
           <p className="h-full flex items-center justify-center text-sm text-muted-foreground">
-            No price history yet.
+            {t("mandi.trend.none")}
           </p>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -89,10 +92,10 @@ export function PriceTrendChart({ state, selectedDistrict, selectedCrop }: Price
                 }}
                 labelStyle={{ color: "hsl(140, 25%, 15%)", fontWeight: 600 }}
                 labelFormatter={(date: string) => formatDate(date)}
-                formatter={(value: number, name: string) => [`${formatRupees(value)} / qtl`, name]}
+                formatter={(value: number, name: string) => [t("mandi.trend.perQuintal", { price: formatRupees(value) }), names.crop(name)]}
               />
               <Legend
-                formatter={(value) => <span className="text-sm text-muted-foreground">{value}</span>}
+                formatter={(value: string) => <span className="text-sm text-muted-foreground">{names.crop(value)}</span>}
               />
               {commodities.map((commodity, index) => (
                 <Line
@@ -113,7 +116,9 @@ export function PriceTrendChart({ state, selectedDistrict, selectedCrop }: Price
 
       <div className="mt-4 pt-4 border-t border-border">
         <p className="text-xs text-muted-foreground text-center">
-          Average modal price per quintal across {place}
+          {selectedDistrict === "all"
+            ? t("mandi.trend.footerAll", { state: names.state(state) })
+            : t("mandi.trend.footerDistrict", { district: selectedDistrict })}
         </p>
       </div>
     </div>

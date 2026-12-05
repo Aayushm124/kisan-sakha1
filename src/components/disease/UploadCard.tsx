@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useI18n } from "@/i18n/context";
+import { hindiCrop } from "@/i18n/names";
 
 const COMMON_CROPS = ["Wheat", "Rice", "Soyabean", "Tomato", "Potato", "Cotton", "Maize", "Chilli", "Onion", "Gram"];
 
@@ -22,7 +24,9 @@ export function UploadCard({ busy, onSubmit }: UploadCardProps) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [cropHint, setCropHint] = useState("");
-  const [language, setLanguage] = useState<"en" | "hi">("en");
+  const { t, lang } = useI18n();
+  // Answer in the site's language unless the farmer picks the other one.
+  const [language, setLanguage] = useState<"en" | "hi">(lang);
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
 
@@ -48,15 +52,15 @@ export function UploadCard({ busy, onSubmit }: UploadCardProps) {
       }}
     >
       <div>
-        <h2 className="font-display text-xl font-semibold text-foreground">Check your crop</h2>
+        <h2 className="font-display text-xl font-semibold text-foreground">{t("disease.upload.title")}</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Take a close, clear photo of one affected leaf or fruit in daylight.
+          {t("disease.upload.body")}
         </p>
       </div>
 
       {preview ? (
         <div className="relative rounded-lg overflow-hidden border border-border bg-muted">
-          <img src={preview} alt="Selected crop" className="w-full max-h-80 object-contain" />
+          <img src={preview} alt={t("disease.upload.selected")} className="w-full max-h-80 object-contain" />
           {!busy && (
             <Button
               type="button"
@@ -64,7 +68,7 @@ export function UploadCard({ busy, onSubmit }: UploadCardProps) {
               variant="secondary"
               className="absolute top-2 right-2"
               onClick={() => setFile(null)}
-              aria-label="Remove photo"
+              aria-label={t("disease.upload.remove")}
             >
               <X className="w-4 h-4" />
             </Button>
@@ -79,7 +83,7 @@ export function UploadCard({ busy, onSubmit }: UploadCardProps) {
             onClick={() => cameraInput.current?.click()}
           >
             <Camera className="w-6 h-6 text-primary" />
-            Take photo
+            {t("disease.upload.take")}
           </Button>
           <Button
             type="button"
@@ -88,7 +92,7 @@ export function UploadCard({ busy, onSubmit }: UploadCardProps) {
             onClick={() => galleryInput.current?.click()}
           >
             <ImagePlus className="w-6 h-6 text-primary" />
-            Choose from gallery
+            {t("disease.upload.gallery")}
           </Button>
         </div>
       )}
@@ -96,24 +100,24 @@ export function UploadCard({ busy, onSubmit }: UploadCardProps) {
       <input ref={galleryInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic" hidden onChange={pick} />
 
       <div className="space-y-2">
-        <Label htmlFor="crop-hint">Crop (optional)</Label>
+        <Label htmlFor="crop-hint">{t("disease.upload.crop")}</Label>
         <Input
           id="crop-hint"
           list="crop-options"
-          placeholder="e.g. Tomato"
+          placeholder={t("disease.upload.cropPlaceholder")}
           value={cropHint}
           maxLength={60}
           onChange={(event) => setCropHint(event.target.value)}
         />
         <datalist id="crop-options">
           {COMMON_CROPS.map((crop) => (
-            <option key={crop} value={crop} />
+            <option key={crop} value={lang === "hi" ? (hindiCrop(crop) ?? crop) : crop} />
           ))}
         </datalist>
       </div>
 
       <div className="space-y-2">
-        <Label>Answer language</Label>
+        <Label>{t("disease.upload.language")}</Label>
         <ToggleGroup
           type="single"
           variant="outline"
@@ -129,11 +133,11 @@ export function UploadCard({ busy, onSubmit }: UploadCardProps) {
       <Button type="submit" className="w-full" size="lg" disabled={!file || busy}>
         {busy ? (
           <>
-            <Loader2 className="w-4 h-4 animate-spin" /> Analysing photo…
+            <Loader2 className="w-4 h-4 animate-spin" /> {t("disease.upload.analysing")}
           </>
         ) : (
           <>
-            <ScanLine className="w-4 h-4" /> Diagnose
+            <ScanLine className="w-4 h-4" /> {t("disease.upload.diagnose")}
           </>
         )}
       </Button>

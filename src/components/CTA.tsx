@@ -1,15 +1,12 @@
 import { motion } from "framer-motion";
-import { ArrowRight, Smartphone, CheckCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Smartphone, CheckCircle, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-const benefits = [
-  "Free to get started",
-  "Works on any smartphone",
-  "Available in Hindi & regional languages",
-  "No technical skills needed",
-];
+import { useI18n } from "@/i18n/context";
 
 export function CTA() {
+  const { t } = useI18n();
+  const benefits = [t("home.cta.b1"), t("home.cta.b2"), t("home.cta.b3"), t("home.cta.b4")];
   return (
     <section className="py-20 md:py-32 bg-background">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -31,11 +28,10 @@ export function CTA() {
             {/* Content */}
             <div>
               <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-primary-foreground mb-6">
-                Start Protecting Your Crops Today
+                {t("home.cta.title")}
               </h2>
               <p className="text-lg text-primary-foreground/80 mb-8">
-                Join thousands of farmers who are already using Kisan Sakha to reduce crop losses 
-                and increase their income. Getting started takes less than 2 minutes.
+                {t("home.cta.body")}
               </p>
 
               {/* Benefits */}
@@ -50,13 +46,17 @@ export function CTA() {
 
               {/* CTA Buttons */}
               <div className="flex flex-col sm:flex-row gap-4">
-                <Button variant="golden" size="xl" className="group">
-                  Get Started Free
-                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                <Button asChild variant="golden" size="xl" className="group">
+                  <Link to="/auth">
+                    {t("home.cta.primary")}
+                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  </Link>
                 </Button>
-                <Button variant="heroOutline" size="xl">
-                  <Smartphone className="w-5 h-5" />
-                  Download App
+                <Button asChild variant="heroOutline" size="xl">
+                  <Link to="/disease-detection">
+                    <ScanLine className="w-5 h-5" />
+                    {t("home.cta.secondary")}
+                  </Link>
                 </Button>
               </div>
             </div>
@@ -67,8 +67,7 @@ export function CTA() {
                 <div className="w-64 h-[500px] rounded-[3rem] bg-primary-foreground/10 backdrop-blur-sm border-4 border-primary-foreground/20 flex items-center justify-center">
                   <div className="text-center text-primary-foreground/70">
                     <Smartphone className="w-16 h-16 mx-auto mb-4 opacity-50" />
-                    <p className="text-sm">Mobile App</p>
-                    <p className="text-xs opacity-70">Coming Soon</p>
+                    <p className="text-sm">{t("home.cta.b2")}</p>
                   </div>
                 </div>
                 {/* Decorative Elements */}

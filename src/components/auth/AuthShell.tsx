@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { Leaf } from "lucide-react";
+import { useI18n } from "@/i18n/context";
 
 /** Centered card used by the forgot / reset password pages. */
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+  const { t } = useI18n();
   return (
     <div className="min-h-screen bg-gradient-nature flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
@@ -11,7 +13,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
             <Leaf className="w-5 h-5 text-primary-foreground" />
           </div>
           <span className="font-display text-xl font-bold text-foreground">
-            Kisan <span className="text-secondary">Sakha</span>
+            {t("common.brand.first")} <span className="text-secondary">{t("common.brand.second")}</span>
           </span>
         </Link>
         <div className="bg-card rounded-2xl shadow-card border border-border p-6 md:p-8">

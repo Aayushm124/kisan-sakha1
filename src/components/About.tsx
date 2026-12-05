@@ -1,32 +1,18 @@
 import { motion } from "framer-motion";
-import { Heart, Target, Users, Award } from "lucide-react";
+import { Heart, Target, ShieldCheck, Database } from "lucide-react";
+import { useI18n } from "@/i18n/context";
 
 const values = [
-  {
-    icon: Heart,
-    title: "Farmer First",
-    description: "Every decision we make starts with the question: how does this help farmers?",
-  },
-  {
-    icon: Target,
-    title: "Practical Solutions",
-    description: "We build technology that works in the field, not just in the lab.",
-  },
-  {
-    icon: Users,
-    title: "Community Driven",
-    description: "Our platform grows stronger with every farmer who joins our network.",
-  },
-  {
-    icon: Award,
-    title: "Quality Commitment",
-    description: "We ensure accuracy and reliability in every feature we build.",
-  },
-];
+  { icon: Heart, key: "farmerFirst" },
+  { icon: Target, key: "practical" },
+  { icon: ShieldCheck, key: "honest" },
+  { icon: Database, key: "open" },
+] as const;
 
 export function About() {
+  const { t } = useI18n();
   return (
-    <section id="about" className="py-20 md:py-32 bg-cream">
+    <section id="about" className="py-20 md:py-32 bg-cream overflow-x-clip">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
           {/* Content */}
@@ -37,21 +23,17 @@ export function About() {
             transition={{ duration: 0.7 }}
           >
             <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-semibold mb-4">
-              Our Mission
+              {t("home.about.badge")}
             </span>
             <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-foreground mb-6">
-              Bridging the Gap Between{" "}
-              <span className="text-primary">Technology & Farming</span>
+              {t("home.about.titleStart")}{" "}
+              <span className="text-primary">{t("home.about.titleEnd")}</span>
             </h2>
             <p className="text-lg text-muted-foreground mb-6">
-              Kisan Sakha was born from a simple observation: Indian farmers face preventable 
-              crop losses worth billions every year. We're here to change that with accessible, 
-              AI-powered solutions that put technology in every farmer's hands.
+              {t("home.about.p1")}
             </p>
             <p className="text-muted-foreground">
-              Our team combines agricultural expertise with cutting-edge AI to build tools 
-              that are not just powerful, but practical and easy to use — even for farmers 
-              with limited smartphone experience.
+              {t("home.about.p2")}
             </p>
           </motion.div>
 
@@ -65,7 +47,7 @@ export function About() {
           >
             {values.map((value, index) => (
               <motion.div
-                key={value.title}
+                key={value.key}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
@@ -76,10 +58,10 @@ export function About() {
                   <value.icon className="w-6 h-6 text-primary" />
                 </div>
                 <h3 className="font-display text-lg font-bold text-foreground mb-2">
-                  {value.title}
+                  {t(`home.about.values.${value.key}`)}
                 </h3>
                 <p className="text-sm text-muted-foreground">
-                  {value.description}
+                  {t(`home.about.values.${value.key}Body`)}
                 </p>
               </motion.div>
             ))}

@@ -3,9 +3,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMandiSummary } from "@/hooks/useMandi";
 import { formatRupees, timeAgo } from "@/lib/format";
 import { TrendBadge } from "./TrendBadge";
+import { useI18n } from "@/i18n/context";
+import { useNames } from "@/i18n/names";
 
 export function MandiStats({ state, district }: { state: string; district: string }) {
   const { data, isLoading, isError } = useMandiSummary({ state, district });
+  const { t } = useI18n();
+  const names = useNames();
 
   if (isLoading) {
     return (
@@ -20,7 +24,7 @@ export function MandiStats({ state, district }: { state: string; district: strin
   if (isError || !data || data.cards.length === 0) {
     return (
       <div className="bg-card rounded-xl p-5 shadow-card border border-border text-sm text-muted-foreground text-center">
-        {isError ? "Price summary is unavailable right now." : "No prices have been collected yet."}
+        {isError ? t("mandi.stats.unavailable") : t("mandi.stats.none")}
       </div>
     );
   }
@@ -36,22 +40,21 @@ export function MandiStats({ state, district }: { state: string; district: strin
             transition={{ duration: 0.5, delay: index * 0.1 }}
             className="bg-card rounded-xl p-5 shadow-card border border-border"
           >
-            <p className="text-sm text-muted-foreground mb-1">Avg. {card.commodity} Price</p>
+            <p className="text-sm text-muted-foreground mb-1">{t("mandi.stats.avg", { crop: names.crop(card.commodity) })}</p>
             <div className="flex items-baseline gap-2">
               <span className="text-2xl font-bold text-foreground">{formatRupees(card.avgModalPrice)}</span>
-              <span className="text-xs text-muted-foreground">/quintal</span>
+              <span className="text-xs text-muted-foreground">{t("mandi.stats.perQuintal")}</span>
             </div>
             <div className="flex items-center gap-1 mt-2 text-sm">
               <TrendBadge changePct={card.changePct} />
-              <span className="text-xs text-muted-foreground">vs previous 7 days</span>
+              <span className="text-xs text-muted-foreground">{t("mandi.stats.vsPrevious")}</span>
             </div>
           </motion.div>
         ))}
       </div>
       <p className="text-xs text-muted-foreground mt-3 text-right">
-        {data.markets} {data.markets === 1 ? "mandi" : "mandis"} · {data.commodities}{" "}
-        {data.commodities === 1 ? "crop" : "crops"} reported
-        {data.lastUpdatedAt && ` · Updated ${timeAgo(data.lastUpdatedAt)}`}
+        {t("mandi.stats.footer", { markets: data.markets, crops: data.commodities })}
+        {data.lastUpdatedAt && ` · ${t("mandi.stats.updated", { when: timeAgo(data.lastUpdatedAt) })}`}
       </p>
     </div>
   );

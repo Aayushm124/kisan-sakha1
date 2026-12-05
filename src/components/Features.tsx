@@ -9,45 +9,14 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n/context";
 
 const features = [
-  {
-    icon: ScanLine,
-    title: "AI Crop Disease Detection",
-    description: "Upload a photo of your crop and get instant AI-powered diagnosis with treatment recommendations.",
-    benefits: ["Any crop photo", "English & Hindi", "Organic + chemical options"],
-    href: "/disease-detection",
-    color: "leaf",
-    gradient: "from-leaf to-leaf-light",
-  },
-  {
-    icon: CloudSun,
-    title: "Weather & Farm Advice",
-    description: "A 7-day forecast for your village with plain advice on when to spray, irrigate and protect your crops.",
-    benefits: ["Village-level forecast", "Spray & irrigation tips", "Heat, frost & rain warnings"],
-    href: "/weather",
-    color: "sky",
-    gradient: "from-sky to-blue-400",
-  },
-  {
-    icon: TrendingUp,
-    title: "Mandi Price Intelligence",
-    description: "Real-time market prices from mandis across India. Know the best time and place to sell.",
-    benefits: ["Best mandi finder", "Price alerts", "Historical trends"],
-    href: "/mandi-prices",
-    color: "secondary",
-    gradient: "from-secondary to-harvest-light",
-  },
-  {
-    icon: ShoppingCart,
-    title: "Direct Farmer Marketplace",
-    description: "Sell directly to consumers without middlemen. Earn more, build loyal customers.",
-    benefits: ["Zero commission", "Talk to buyers directly", "Your price, your terms"],
-    href: "/marketplace",
-    color: "earth",
-    gradient: "from-earth to-earth-light",
-  },
-];
+  { id: "disease", icon: ScanLine, href: "/disease-detection", gradient: "from-leaf to-leaf-light" },
+  { id: "weather", icon: CloudSun, href: "/weather", gradient: "from-sky to-blue-400" },
+  { id: "mandi", icon: TrendingUp, href: "/mandi-prices", gradient: "from-secondary to-harvest-light" },
+  { id: "market", icon: ShoppingCart, href: "/marketplace", gradient: "from-earth to-earth-light" },
+] as const;
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -69,6 +38,7 @@ const itemVariants = {
 };
 
 export function Features() {
+  const { t } = useI18n();
   return (
     <section id="features" className="py-20 md:py-32 bg-gradient-nature">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -81,15 +51,14 @@ export function Features() {
           className="text-center max-w-3xl mx-auto mb-16"
         >
           <span className="inline-block px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-semibold mb-4">
-            Powerful Features
+            {t("home.features.badge")}
           </span>
           <h2 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-foreground mb-4">
-            Everything You Need to{" "}
-            <span className="text-primary">Grow Smarter</span>
+            {t("home.features.titleStart")}{" "}
+            <span className="text-primary">{t("home.features.titleEnd")}</span>
           </h2>
           <p className="text-lg text-muted-foreground">
-            Four integrated modules designed to solve real farming challenges and 
-            increase your income.
+            {t("home.features.body")}
           </p>
         </motion.div>
 
@@ -101,9 +70,9 @@ export function Features() {
           viewport={{ once: true, margin: "-100px" }}
           className="grid md:grid-cols-2 gap-6 lg:gap-8"
         >
-          {features.map((feature, index) => (
+          {features.map((feature) => (
             <motion.div
-              key={feature.title}
+              key={feature.id}
               variants={itemVariants}
               className="group relative bg-card rounded-2xl p-6 md:p-8 shadow-card hover:shadow-elevated transition-all duration-500 border border-border/50 overflow-hidden"
             >
@@ -120,36 +89,29 @@ export function Features() {
 
                 {/* Content */}
                 <h3 className="font-display text-xl md:text-2xl font-bold text-foreground mb-3">
-                  {feature.title}
+                  {t(`home.features.${feature.id}.title`)}
                 </h3>
                 <p className="text-muted-foreground mb-6">
-                  {feature.description}
+                  {t(`home.features.${feature.id}.body`)}
                 </p>
 
                 {/* Benefits */}
                 <ul className="space-y-2 mb-6">
-                  {feature.benefits.map((benefit) => (
+                  {(["b1", "b2", "b3"] as const).map((benefit) => (
                     <li key={benefit} className="flex items-center gap-2 text-sm text-foreground">
                       <CheckCircle2 className="w-4 h-4 text-accent flex-shrink-0" />
-                      {benefit}
+                      {t(`home.features.${feature.id}.${benefit}`)}
                     </li>
                   ))}
                 </ul>
 
                 {/* CTA */}
-                {feature.href ? (
-                  <Button asChild variant="ghost" className="group/btn p-0 h-auto text-primary hover:text-primary">
-                    <Link to={feature.href}>
-                      Try it now
-                      <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button variant="ghost" className="group/btn p-0 h-auto text-primary hover:text-primary">
-                    Learn more
+                <Button asChild variant="ghost" className="group/btn p-0 h-auto text-primary hover:text-primary">
+                  <Link to={feature.href}>
+                    {t("home.features.tryIt")}
                     <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
-                  </Button>
-                )}
+                  </Link>
+                </Button>
               </div>
             </motion.div>
           ))}

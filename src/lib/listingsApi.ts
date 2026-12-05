@@ -67,7 +67,6 @@ export const listingsApi = {
   imageUrl: (id: string, size: "full" | "thumb") => apiUrl(`/listings/${id}/image?size=${size}`),
 };
 
-export const unitLabel = (unit: Unit) => (unit === "piece" ? "piece" : unit);
 
 export function whatsappLink(phone: string, listing: Pick<Listing, "commodity" | "variety">) {
   const crop = [listing.variety, listing.commodity].filter(Boolean).join(" ");

@@ -14,6 +14,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMandiPrices } from "@/hooks/useMandi";
 import { formatDate, formatRupees } from "@/lib/format";
 import { TrendBadge } from "./TrendBadge";
+import { useI18n } from "@/i18n/context";
+import { useNames } from "@/i18n/names";
 
 const PAGE_SIZE = 15;
 
@@ -26,6 +28,8 @@ interface PriceTableProps {
 
 export function PriceTable({ state, selectedDistrict, selectedCrop, search }: PriceTableProps) {
   const [page, setPage] = useState(0);
+  const { t, errorText } = useI18n();
+  const names = useNames();
 
   // A new filter means a new result set; start again from its first page.
   useEffect(() => setPage(0), [state, selectedDistrict, selectedCrop, search]);
@@ -48,10 +52,10 @@ export function PriceTable({ state, selectedDistrict, selectedCrop, search }: Pr
     <div className="bg-card rounded-xl shadow-card border border-border overflow-hidden">
       <div className="p-4 md:p-6 border-b border-border">
         <h3 className="font-display text-xl font-semibold text-foreground">
-          {data?.date ? `Mandi Prices · ${formatDate(data.date)}` : "Mandi Prices"}
+          {data?.date ? t("mandi.table.titleOn", { date: formatDate(data.date) }) : t("mandi.table.title")}
         </h3>
         <p className="text-sm text-muted-foreground mt-1">
-          Wholesale prices in ₹ per quintal · Change is against each mandi's previous report
+          {t("mandi.table.subtitle")}
         </p>
       </div>
 
@@ -59,12 +63,12 @@ export function PriceTable({ state, selectedDistrict, selectedCrop, search }: Pr
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50">
-              <TableHead className="font-semibold">Crop</TableHead>
-              <TableHead className="font-semibold">Mandi</TableHead>
-              <TableHead className="font-semibold text-right">Min Price</TableHead>
-              <TableHead className="font-semibold text-right">Max Price</TableHead>
-              <TableHead className="font-semibold text-right">Modal Price</TableHead>
-              <TableHead className="font-semibold text-right">Change</TableHead>
+              <TableHead className="font-semibold">{t("mandi.table.crop")}</TableHead>
+              <TableHead className="font-semibold">{t("mandi.table.mandi")}</TableHead>
+              <TableHead className="font-semibold text-right">{t("mandi.table.min")}</TableHead>
+              <TableHead className="font-semibold text-right">{t("mandi.table.max")}</TableHead>
+              <TableHead className="font-semibold text-right">{t("mandi.table.modal")}</TableHead>
+              <TableHead className="font-semibold text-right">{t("mandi.table.change")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -84,9 +88,9 @@ export function PriceTable({ state, selectedDistrict, selectedCrop, search }: Pr
                 <TableCell colSpan={6} className="py-10 text-center">
                   <div className="flex flex-col items-center gap-3 text-muted-foreground">
                     <AlertCircle className="w-6 h-6 text-destructive" />
-                    <p>Couldn't load prices: {error.message}</p>
+                    <p>{t("mandi.table.loadFailed", { message: errorText(error) })}</p>
                     <Button variant="outline" size="sm" onClick={() => refetch()}>
-                      Try again
+                      {t("common.actions.tryAgain")}
                     </Button>
                   </div>
                 </TableCell>
@@ -97,7 +101,7 @@ export function PriceTable({ state, selectedDistrict, selectedCrop, search }: Pr
               <TableRow key={item.id} className="hover:bg-muted/30">
                 <TableCell>
                   <Badge variant="secondary" className="bg-primary/10 text-primary font-medium">
-                    {item.commodity}
+                    {names.crop(item.commodity)}
                   </Badge>
                   {item.variety && <p className="text-xs text-muted-foreground mt-1">{item.variety}</p>}
                 </TableCell>
@@ -128,7 +132,7 @@ export function PriceTable({ state, selectedDistrict, selectedCrop, search }: Pr
             {data && data.items.length === 0 && (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                  {data.date ? "No prices match these filters." : "No prices have been collected yet."}
+                  {data.date ? t("mandi.table.noMatch") : t("mandi.table.none")}
                 </TableCell>
               </TableRow>
             )}
@@ -139,7 +143,7 @@ export function PriceTable({ state, selectedDistrict, selectedCrop, search }: Pr
       {total > PAGE_SIZE && (
         <div className="flex items-center justify-between gap-4 p-4 border-t border-border text-sm text-muted-foreground">
           <span>
-            {firstRow}–{lastRow} of {total}
+            {t("mandi.table.range", { first: firstRow, last: lastRow, total })}
           </span>
           <div className="flex gap-2">
             <Button
@@ -148,7 +152,7 @@ export function PriceTable({ state, selectedDistrict, selectedCrop, search }: Pr
               onClick={() => setPage((p) => p - 1)}
               disabled={page === 0 || isFetching}
             >
-              <ChevronLeft className="w-4 h-4" /> Previous
+              <ChevronLeft className="w-4 h-4" /> {t("mandi.table.previous")}
             </Button>
             <Button
               variant="outline"
@@ -156,7 +160,7 @@ export function PriceTable({ state, selectedDistrict, selectedCrop, search }: Pr
               onClick={() => setPage((p) => p + 1)}
               disabled={page >= pageCount - 1 || isFetching}
             >
-              Next <ChevronRight className="w-4 h-4" />
+              {t("mandi.table.next")} <ChevronRight className="w-4 h-4" />
             </Button>
           </div>
         </div>
