@@ -56,3 +56,13 @@ export function useBestMandis(params: { state: string; commodity: string; distri
     placeholderData: keepPreviousData,
   });
 }
+
+export function useMandiForecast(params: { state: string; commodity: string; variety?: string }) {
+  return useQuery({
+    queryKey: ["mandi", "forecast", params],
+    queryFn: ({ signal }) => mandiApi.forecast(params, signal),
+    enabled: Boolean(params.commodity) && params.commodity !== "all",
+    staleTime: STALE_TIME,
+    placeholderData: keepPreviousData,
+  });
+}

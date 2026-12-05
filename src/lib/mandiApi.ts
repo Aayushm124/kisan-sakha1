@@ -92,6 +92,33 @@ export interface BestMandiResult {
   bestInDistrict: BestMandiItem | null;
 }
 
+export interface ForecastPoint {
+  date: string;
+  price: number;
+  low: number;
+  high: number;
+}
+
+export interface PriceOutlook {
+  lastDate: string;
+  lastPrice: number;
+  forecast: ForecastPoint[];
+  changePct: number;
+  direction: "up" | "down" | "flat";
+  confidence: "low" | "medium" | "high";
+  backtest: { mape: number; naiveMape: number; samples: number } | null;
+}
+
+export interface ForecastResult {
+  commodity: string | null;
+  variety: string | null;
+  varieties: { variety: string; markets: number }[];
+  history: { date: string; price: number; markets: number }[];
+  /** Days of history needed before there is an outlook. */
+  minDays: number;
+  outlook: PriceOutlook | null;
+}
+
 /** State shown before the farmer picks one; matches the server's DEFAULT_STATE. */
 export const DEFAULT_STATE = "Madhya Pradesh";
 
@@ -108,4 +135,6 @@ export const mandiApi = {
     get<FilterOptions>("/mandi/filters", params, signal),
   best: (params: { state: string; commodity: string; district?: string; variety?: string }, signal?: AbortSignal) =>
     get<BestMandiResult>("/mandi/best", params, signal),
+  forecast: (params: { state: string; commodity: string; variety?: string }, signal?: AbortSignal) =>
+    get<ForecastResult>("/mandi/forecast", params, signal),
 };
