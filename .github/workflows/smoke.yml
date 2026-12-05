@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Frontend pages load (SPA routing)
         run: |
-          for path in / /mandi-prices /disease-detection; do
+          for path in / /mandi-prices /disease-detection /weather; do
             code=$(curl -s -o /dev/null -w "%{http_code}" "$SITE$path")
             echo "$path -> $code"; [ "$code" = 200 ]
           done
@@ -74,6 +74,16 @@ jobs:
           echo "listings -> $(echo "$body" | head -c 250)"
           echo "$body" | grep -q '"items":\[' || { echo "::error::marketplace API is not answering"; exit 1; }
           if echo "$body" | grep -q '"phone":"[0-9]'; then echo "::error::a phone number leaked into public browse"; exit 1; fi
+
+      - name: Weather reaches Open-Meteo and gives farm advice
+        run: |
+          body=$(curl -s --max-time 90 "$SITE/backend/weather/forecast?lat=22.72&lon=75.86")
+          echo "forecast -> $(echo "$body" | head -c 300)"
+          echo "$body" | jq -e '(.daily | length) == 7 and (.advice | type) == "array" and .stale == false' >/dev/null \
+            || { echo "::error::weather forecast is not working"; exit 1; }
+          body=$(curl -s --max-time 60 "$SITE/backend/weather/places?q=Indore")
+          echo "places -> $(echo "$body" | head -c 200)"
+          echo "$body" | jq -e '.places[0].state == "Madhya Pradesh"' >/dev/null || { echo "::error::place search is not working"; exit 1; }
 
       - name: Accounts work through the site's /backend proxy
         run: |

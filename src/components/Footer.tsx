@@ -5,7 +5,7 @@ const footerLinks = {
     { name: "Disease Detection", href: "/disease-detection" },
     { name: "Mandi Prices", href: "/mandi-prices" },
     { name: "Marketplace", href: "/marketplace" },
-    { name: "Internship Program", href: "#" },
+    { name: "Weather", href: "/weather" },
   ],
   company: [
     { name: "About Us", href: "#about" },
