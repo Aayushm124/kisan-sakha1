@@ -71,7 +71,13 @@ export const weatherApi = {
   },
 };
 
+/** "Indore district" -> "Indore": Open-Meteo adds the word; the district is clear without it. */
+export function districtOf(place: Pick<Place, "name" | "district">) {
+  const district = place.district?.replace(/\s+district$/i, "").trim() || null;
+  return district && district.toLowerCase() !== place.name.toLowerCase() ? district : null;
+}
+
 /** "Indore, Madhya Pradesh" — district only when it differs from the place name. */
 export function placeLabel(place: Pick<Place, "name" | "district" | "state">) {
-  return [place.name, place.district !== place.name ? place.district : null, place.state].filter(Boolean).join(", ");
+  return [place.name, districtOf(place), place.state].filter(Boolean).join(", ");
 }
