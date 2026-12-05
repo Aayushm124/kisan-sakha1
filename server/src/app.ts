@@ -8,6 +8,7 @@ import { authRouter, type AuthDeps } from "./auth/routes.js";
 import { diagnosisRouter, type DiagnosisDeps } from "./diagnosis/routes.js";
 import { listingRouter, type ListingDeps } from "./listings/routes.js";
 import { mandiRouter } from "./mandi/routes.js";
+import { weatherRouter, type WeatherDeps } from "./weather/routes.js";
 import type { MandiRepository } from "./mandi/types.js";
 
 export interface AppOptions {
@@ -24,6 +25,8 @@ export interface AppOptions {
   listings?: ListingDeps | null;
   /** Null when JWT_SECRET is missing; the endpoints then answer 503. */
   auth?: AuthDeps | null;
+  /** Null to switch the weather endpoints off (they then answer 503). */
+  weather?: WeatherDeps | null;
   /** Proxy hops in front of the app (Vercel rewrite + Render = 2). */
   trustProxy?: number;
 }
@@ -37,6 +40,7 @@ export function createApp({
   alerts = null,
   listings = null,
   auth = null,
+  weather = null,
   trustProxy = 1,
 }: AppOptions) {
   const app = express();
@@ -95,6 +99,13 @@ export function createApp({
     diagnosisRouter(diagnosis),
   );
   app.use("/api/auth", authRouter(auth));
+  if (weather) {
+    app.use("/api/weather", weatherRouter(weather));
+  } else {
+    app.use("/api/weather", (_req, res) => {
+      res.status(503).json({ error: "Weather isn't set up on this server." });
+    });
+  }
   app.use("/api/alerts", alertRouter(alerts));
   app.use(
     "/api/listings",

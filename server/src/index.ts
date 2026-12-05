@@ -5,6 +5,7 @@ import { createPool } from "./db/pool.js";
 import { createAlertRepository } from "./alerts/repository.js";
 import { createListingRepository } from "./listings/repository.js";
 import { relaySender, smtpSender } from "./alerts/email.js";
+import { createWeatherCache } from "./weather/repository.js";
 import { createJwtVerifier } from "./auth/middleware.js";
 import { createAuthRepository } from "./auth/repository.js";
 import { createTokenSigner } from "./auth/tokens.js";
@@ -43,6 +44,8 @@ if (signer) {
   else console.warn("No mail sender: password reset emails can't be sent. Set MAIL_RELAY_URL or SMTP_URL.");
 }
 
+const weatherCache = createWeatherCache(pool);
+
 const app = createApp({
   repo: createMandiRepository(pool),
   defaultState: config.DEFAULT_STATE,
@@ -77,7 +80,13 @@ const app = createApp({
     ? { repo: createAlertRepository(pool), verifyToken, defaultState: config.DEFAULT_STATE }
     : null,
   listings: verifyToken ? { repo: createListingRepository(pool), verifyToken } : null,
+  weather: { cache: weatherCache },
 });
+
+// Old forecasts are useless; keep the cache table small.
+setInterval(() => {
+  weatherCache.prune(new Date(Date.now() - 2 * 86_400_000)).catch((error: Error) => console.warn(`[weather] prune failed: ${error.message}`));
+}, 6 * 3_600_000).unref();
 
 const server = app.listen(config.PORT, () => {
   console.log(`Kisan Sakha API listening on port ${config.PORT}`);

@@ -10,6 +10,7 @@ const navItems = [
   { name: "Marketplace", href: "/marketplace" },
   { name: "Crop Doctor", href: "/disease-detection" },
   { name: "Mandi Prices", href: "/mandi-prices" },
+  { name: "Weather", href: "/weather" },
   { name: "How It Works", href: "/how-it-works" },
   { name: "About", href: "/#about" },
 ];
