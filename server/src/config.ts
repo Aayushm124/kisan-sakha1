@@ -58,6 +58,12 @@ const envSchema = z.object({
   /** Token for MAIL_RELAY_URL; falls back to GEMINI_PROXY_TOKEN (same Vercel project). */
   MAIL_RELAY_TOKEN: z.string().min(16).optional(),
   SITE_URL: z.string().url().default("https://kisan-sakha1.vercel.app"),
+  /**
+   * The api/weather Vercel function, used when Open-Meteo rate-limits Render's
+   * shared IP. Defaults to SITE_URL/api/weather. Token falls back to GEMINI_PROXY_TOKEN.
+   */
+  WEATHER_PROXY_URL: z.string().url().optional(),
+  WEATHER_PROXY_TOKEN: z.string().min(16).optional(),
   /** States to ingest. Empty means every state. */
   INGEST_STATES: csv,
   /** Prices older than this are deleted after each import, to stay inside a free database. */
