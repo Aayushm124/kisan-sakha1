@@ -12,7 +12,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { compressImage } from "@/lib/compressImage";
 import { INDIAN_STATES } from "@/lib/indianStates";
-import { CATEGORIES, UNITS, listingsApi } from "@/lib/listingsApi";
+import { CATEGORIES, UNITS, listingsApi, type Unit } from "@/lib/listingsApi";
+import { useI18n } from "@/i18n/context";
+import { useNames } from "@/i18n/names";
 
 interface SellDialogProps {
   open: boolean;
@@ -32,13 +34,15 @@ function Field({ id, label, children, hint }: { id: string; label: string; child
 
 export function SellDialog({ open, onOpenChange, defaultState }: SellDialogProps) {
   const { toast } = useToast();
+  const { t, errorText } = useI18n();
+  const names = useNames();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const photoInput = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [category, setCategory] = useState<string>("Grains");
-  const [unit, setUnit] = useState<string>("quintal");
+  const [unit, setUnit] = useState<Unit>("quintal");
   const [state, setState] = useState(defaultState);
   const [organic, setOrganic] = useState(false);
 
@@ -64,20 +68,18 @@ export function SellDialog({ open, onOpenChange, defaultState }: SellDialogProps
       queryClient.invalidateQueries({ queryKey: ["listings"] });
       onOpenChange(false);
       setPhoto(null);
-      toast({ title: "Listing posted", description: "Buyers can now see it and contact you." });
+      toast({ title: t("market.sell.posted"), description: t("market.sell.postedBody") });
       navigate(`/marketplace/${listing.id}`);
     },
-    onError: (error) => toast({ title: "Couldn't post", description: error.message, variant: "destructive" }),
+    onError: (error) => toast({ title: t("market.sell.failed"), description: errorText(error), variant: "destructive" }),
   });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Sell your produce</DialogTitle>
-          <DialogDescription>
-            Free to list. Buyers who are logged in can see your phone number and call or WhatsApp you.
-          </DialogDescription>
+          <DialogTitle>{t("market.sell.title")}</DialogTitle>
+          <DialogDescription>{t("market.sell.body")}</DialogDescription>
         </DialogHeader>
 
         <form
@@ -89,14 +91,14 @@ export function SellDialog({ open, onOpenChange, defaultState }: SellDialogProps
         >
           {preview ? (
             <div className="relative rounded-lg overflow-hidden border border-border">
-              <img src={preview} alt="Selected produce" className="w-full max-h-56 object-cover" />
+              <img src={preview} alt={t("market.sell.selected")} className="w-full max-h-56 object-cover" />
               <Button
                 type="button"
                 size="icon"
                 variant="secondary"
                 className="absolute top-2 right-2"
                 onClick={() => setPhoto(null)}
-                aria-label="Remove photo"
+                aria-label={t("market.sell.removePhoto")}
               >
                 <X className="w-4 h-4" />
               </Button>
@@ -104,7 +106,7 @@ export function SellDialog({ open, onOpenChange, defaultState }: SellDialogProps
           ) : (
             <Button type="button" variant="outline" className="w-full h-24 flex-col gap-2" onClick={() => photoInput.current?.click()}>
               <ImagePlus className="w-6 h-6 text-primary" />
-              Add a photo (optional)
+              {t("market.sell.addPhoto")}
             </Button>
           )}
           <input
@@ -121,7 +123,7 @@ export function SellDialog({ open, onOpenChange, defaultState }: SellDialogProps
           />
 
           <div className="grid grid-cols-2 gap-3">
-            <Field id="sell-category" label="Category">
+            <Field id="sell-category" label={t("market.sell.category")}>
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger id="sell-category">
                   <SelectValue />
@@ -129,46 +131,53 @@ export function SellDialog({ open, onOpenChange, defaultState }: SellDialogProps
                 <SelectContent>
                   {CATEGORIES.map((c) => (
                     <SelectItem key={c} value={c}>
-                      {c}
+                      {t(`market.categories.${c}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </Field>
-            <Field id="sell-commodity" label="Crop">
-              <Input id="sell-commodity" name="commodity" required minLength={2} maxLength={60} placeholder="e.g. Wheat" />
+            <Field id="sell-commodity" label={t("market.sell.crop")}>
+              <Input
+                id="sell-commodity"
+                name="commodity"
+                required
+                minLength={2}
+                maxLength={60}
+                placeholder={t("market.sell.cropPlaceholder")}
+              />
             </Field>
           </div>
 
-          <Field id="sell-variety" label="Variety (optional)">
-            <Input id="sell-variety" name="variety" maxLength={60} placeholder="e.g. Lokwan, Sharbati" />
+          <Field id="sell-variety" label={t("market.sell.variety")}>
+            <Input id="sell-variety" name="variety" maxLength={60} placeholder={t("market.sell.varietyPlaceholder")} />
           </Field>
 
           <div className="grid grid-cols-3 gap-3">
-            <Field id="sell-quantity" label="Quantity">
+            <Field id="sell-quantity" label={t("market.sell.quantity")}>
               <Input id="sell-quantity" name="quantity" type="number" inputMode="decimal" min={0.01} step="any" required />
             </Field>
-            <Field id="sell-unit" label="Unit">
-              <Select value={unit} onValueChange={setUnit}>
+            <Field id="sell-unit" label={t("market.sell.unit")}>
+              <Select value={unit} onValueChange={(v) => setUnit(v as Unit)}>
                 <SelectTrigger id="sell-unit">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {UNITS.map((u) => (
                     <SelectItem key={u} value={u}>
-                      {u}
+                      {t(`market.units.${u}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </Field>
-            <Field id="sell-price" label={`Price (₹ / ${unit})`}>
+            <Field id="sell-price" label={t("market.sell.price", { unit: t(`market.units.${unit}`) })}>
               <Input id="sell-price" name="price" type="number" inputMode="decimal" min={0.01} step="any" required />
             </Field>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field id="sell-state" label="State">
+            <Field id="sell-state" label={t("market.sell.state")}>
               <Select value={state} onValueChange={setState}>
                 <SelectTrigger id="sell-state">
                   <SelectValue />
@@ -176,37 +185,37 @@ export function SellDialog({ open, onOpenChange, defaultState }: SellDialogProps
                 <SelectContent>
                   {INDIAN_STATES.map((s) => (
                     <SelectItem key={s} value={s}>
-                      {s}
+                      {names.state(s)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </Field>
-            <Field id="sell-district" label="District">
+            <Field id="sell-district" label={t("market.sell.district")}>
               <Input id="sell-district" name="district" required minLength={2} maxLength={80} />
             </Field>
           </div>
 
-          <Field id="sell-description" label="Details (optional)">
+          <Field id="sell-description" label={t("market.sell.details")}>
             <Textarea
               id="sell-description"
               name="description"
               maxLength={1000}
               rows={3}
-              placeholder="Quality, moisture, when it can be picked up…"
+              placeholder={t("market.sell.detailsPlaceholder")}
             />
           </Field>
 
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={organic} onCheckedChange={(v) => setOrganic(v === true)} />
-            Grown organically
+            {t("market.sell.organic")}
           </label>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field id="sell-name" label="Your name">
+            <Field id="sell-name" label={t("market.sell.name")}>
               <Input id="sell-name" name="sellerName" required minLength={2} maxLength={60} autoComplete="name" />
             </Field>
-            <Field id="sell-phone" label="Mobile number" hint="Shown only to logged-in buyers.">
+            <Field id="sell-phone" label={t("market.sell.phone")} hint={t("market.sell.phoneHint")}>
               <Input
                 id="sell-phone"
                 name="phone"
@@ -224,10 +233,10 @@ export function SellDialog({ open, onOpenChange, defaultState }: SellDialogProps
           <Button type="submit" className="w-full" size="lg" disabled={create.isPending}>
             {create.isPending ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Posting…
+                <Loader2 className="w-4 h-4 animate-spin" /> {t("market.sell.posting")}
               </>
             ) : (
-              "Post listing"
+              t("market.sell.post")
             )}
           </Button>
         </form>

@@ -10,31 +10,36 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import type { UserRole } from "@/pages/Auth";
+import { useI18n, type I18n } from "@/i18n/context";
 
 interface AuthFormProps {
   role: UserRole;
 }
 
-const loginSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
-  password: z.string().min(1, "Enter your password"),
-});
-
-const signupSchema = loginSchema.extend({
-  password: z
-    .string()
-    .min(8, "Use at least 8 characters")
-    .max(72, "Use at most 72 characters")
-    .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), "Use at least one letter and one number"),
-  fullName: z.string().min(2, "Name must be at least 2 characters"),
-  phone: z.string().optional(),
-  location: z.string().optional(),
-});
+function schemas(t: I18n["t"]) {
+  const loginSchema = z.object({
+    email: z.string().email(t("auth.validation.email")),
+    password: z.string().min(1, t("auth.validation.password")),
+  });
+  const signupSchema = loginSchema.extend({
+    password: z
+      .string()
+      .min(8, t("auth.validation.min8"))
+      .max(72, t("auth.validation.max72"))
+      .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), t("auth.validation.letterNumber")),
+    fullName: z.string().min(2, t("auth.validation.name")),
+    phone: z.string().optional(),
+    location: z.string().optional(),
+  });
+  return { loginSchema, signupSchema };
+}
 
 export function AuthForm({ role }: AuthFormProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { login, register } = useAuth();
+  const { t, errorText } = useI18n();
+  const { loginSchema, signupSchema } = schemas(t);
   const [isLogin, setIsLogin] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -90,7 +95,7 @@ export function AuthForm({ role }: AuthFormProps) {
     try {
       if (isLogin) {
         await login(formData.email, formData.password);
-        toast({ title: "Welcome back!", description: "You have successfully logged in." });
+        toast({ title: t("auth.form.welcomeToast"), description: t("auth.form.welcomeToastBody") });
       } else {
         await register({
           fullName: formData.fullName,
@@ -100,19 +105,14 @@ export function AuthForm({ role }: AuthFormProps) {
           phone: formData.phone || undefined,
           location: formData.location || undefined,
         });
-        toast({ title: "Account created!", description: "Welcome to Kisan Sakha. You're now logged in." });
+        toast({ title: t("auth.form.createdToast"), description: t("auth.form.createdToastBody") });
       }
       navigate(nextPath(), { replace: true });
     } catch (error: unknown) {
-      // The API already words its errors for people ("Wrong email or password.", ...).
-      const errorMessage =
-        error instanceof Error && error.message !== "Failed to fetch"
-          ? error.message
-          : "Couldn't reach the server. Check your connection and try again.";
-
+      // The API words its errors for people ("Wrong email or password.", ...); errorText translates them.
       toast({
-        title: "Error",
-        description: errorMessage,
+        title: t("auth.form.errorTitle"),
+        description: errorText(error),
         variant: "destructive",
       });
     } finally {
@@ -120,7 +120,6 @@ export function AuthForm({ role }: AuthFormProps) {
     }
   };
 
-  const roleLabel = role === "farmer" ? "Farmer" : "Consumer";
 
   return (
     <motion.div
@@ -130,12 +129,14 @@ export function AuthForm({ role }: AuthFormProps) {
     >
       <div className="text-center mb-8">
         <h2 className="text-2xl font-bold text-foreground mb-2">
-          {isLogin ? "Welcome Back" : `Create ${roleLabel} Account`}
+          {isLogin ? t("auth.form.welcomeBack") : role === "farmer" ? t("auth.form.createFarmer") : t("auth.form.createConsumer")}
         </h2>
         <p className="text-muted-foreground">
           {isLogin
-            ? "Enter your credentials to access your account"
-            : `Join Kisan Sakha as a ${roleLabel.toLowerCase()}`}
+            ? t("auth.form.welcomeBackBody")
+            : role === "farmer"
+              ? t("auth.form.joinFarmer")
+              : t("auth.form.joinConsumer")}
         </p>
       </div>
 
@@ -143,13 +144,13 @@ export function AuthForm({ role }: AuthFormProps) {
         {!isLogin && (
           <>
             <div className="space-y-2">
-              <Label htmlFor="fullName">Full Name</Label>
+              <Label htmlFor="fullName">{t("auth.form.fullName")}</Label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
                   id="fullName"
                   name="fullName"
-                  placeholder="Enter your full name"
+                  placeholder={t("auth.form.fullNamePlaceholder")}
                   value={formData.fullName}
                   onChange={handleInputChange}
                   className={`pl-10 ${errors.fullName ? "border-destructive" : ""}`}
@@ -162,7 +163,7 @@ export function AuthForm({ role }: AuthFormProps) {
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="phone">Phone (Optional)</Label>
+                <Label htmlFor="phone">{t("auth.form.phone")}</Label>
                 <div className="relative">
                   <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
@@ -177,13 +178,13 @@ export function AuthForm({ role }: AuthFormProps) {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="location">Location (Optional)</Label>
+                <Label htmlFor="location">{t("auth.form.location")}</Label>
                 <div className="relative">
                   <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input
                     id="location"
                     name="location"
-                    placeholder="City, State"
+                    placeholder={t("auth.form.locationPlaceholder")}
                     value={formData.location}
                     onChange={handleInputChange}
                     className="pl-10"
@@ -195,14 +196,14 @@ export function AuthForm({ role }: AuthFormProps) {
         )}
 
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t("auth.form.email")}</Label>
           <div className="relative">
             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               id="email"
               name="email"
               type="email"
-              placeholder="Enter your email"
+              placeholder={t("auth.form.emailPlaceholder")}
               value={formData.email}
               onChange={handleInputChange}
               className={`pl-10 ${errors.email ? "border-destructive" : ""}`}
@@ -215,10 +216,10 @@ export function AuthForm({ role }: AuthFormProps) {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">{t("auth.form.password")}</Label>
             {isLogin && (
               <Link to="/forgot-password" className="text-sm text-primary hover:underline underline-offset-4">
-                Forgot password?
+                {t("auth.form.forgot")}
               </Link>
             )}
           </div>
@@ -228,7 +229,7 @@ export function AuthForm({ role }: AuthFormProps) {
               id="password"
               name="password"
               type={showPassword ? "text" : "password"}
-              placeholder="Enter your password"
+              placeholder={t("auth.form.passwordPlaceholder")}
               value={formData.password}
               onChange={handleInputChange}
               className={`pl-10 pr-10 ${errors.password ? "border-destructive" : ""}`}
@@ -236,6 +237,7 @@ export function AuthForm({ role }: AuthFormProps) {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? t("auth.form.hidePassword") : t("auth.form.showPassword")}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
             >
               {showPassword ? (
@@ -254,17 +256,17 @@ export function AuthForm({ role }: AuthFormProps) {
           {isLoading ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              {isLogin ? "Logging in..." : "Creating account..."}
+              {isLogin ? t("auth.form.loggingIn") : t("auth.form.creating")}
             </>
           ) : (
-            <>{isLogin ? "Log In" : "Create Account"}</>
+            <>{isLogin ? t("auth.form.logIn") : t("auth.form.create")}</>
           )}
         </Button>
       </form>
 
       <div className="mt-6 text-center">
         <p className="text-muted-foreground">
-          {isLogin ? "Don't have an account?" : "Already have an account?"}{" "}
+          {isLogin ? t("auth.form.noAccount") : t("auth.form.haveAccount")}{" "}
           <button
             type="button"
             onClick={() => {
@@ -273,7 +275,7 @@ export function AuthForm({ role }: AuthFormProps) {
             }}
             className="text-primary hover:underline font-medium"
           >
-            {isLogin ? "Sign up" : "Log in"}
+            {isLogin ? t("auth.form.signUp") : t("auth.form.logIn")}
           </button>
         </p>
       </div>
