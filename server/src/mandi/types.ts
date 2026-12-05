@@ -118,11 +118,29 @@ export interface BestMandiResult {
 }
 
 /** Everything the HTTP layer needs from the database. Faked in tests. */
+export interface SeriesQuery {
+  state: string;
+  district?: string;
+  commodity: string;
+  /** A variety, "all", or omitted for the most-reported variety. */
+  variety?: string;
+  days: number;
+}
+
+export interface PriceSeries {
+  commodity: string | null;
+  variety: string | null;
+  varieties: { variety: string; markets: number }[];
+  /** One price per day: the median of each reporting mandi's modal price. */
+  points: { date: string; price: number; markets: number }[];
+}
+
 export interface MandiRepository {
   listPrices(query: PriceQuery): Promise<PricePage>;
   trend(query: TrendQuery): Promise<TrendResult>;
   summary(query: { state: string; district?: string }): Promise<Summary>;
   filters(query: { state: string }): Promise<FilterOptions>;
   bestMandis(query: BestMandiQuery): Promise<BestMandiResult>;
+  priceSeries(query: SeriesQuery): Promise<PriceSeries>;
   ping(): Promise<void>;
 }
