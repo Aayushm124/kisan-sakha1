@@ -1,5 +1,7 @@
 import type pg from "pg";
 import type {
+  PriceSeries,
+  SeriesQuery,
   BestMandiItem,
   BestMandiQuery,
   BestMandiResult,
@@ -253,6 +255,57 @@ export function createMandiRepository(pool: pg.Pool): MandiRepository {
         states: states.rows.map((row) => row.state),
         districts: rest.rows.filter((row) => row.kind === "district").map((row) => row.value),
         commodities: rest.rows.filter((row) => row.kind === "commodity").map((row) => row.value),
+      };
+    },
+
+    async priceSeries(query: SeriesQuery): Promise<PriceSeries> {
+      const empty: PriceSeries = { commodity: null, variety: null, varieties: [], points: [] };
+      const latest = await latestDate(query.state, query.district, query.commodity);
+      if (!latest) return empty;
+
+      const { params, where } = scope(query.state, query.district, query.commodity);
+      params.push(latest, query.days);
+      const window = `${where.join(" AND ")} AND arrival_date > $${params.length - 1}::date - $${params.length}::int`;
+
+      // Like the best-mandi ranking: one variety at a time, so a costly variety
+      // reporting on some days doesn't look like a price jump.
+      const { rows: varietyRows } = await pool.query<{ variety: string; markets: number; commodity: string }>(
+        `SELECT variety, min(commodity) AS commodity, count(DISTINCT (market, district))::int AS markets
+           FROM mandi_prices WHERE ${window}
+          GROUP BY variety ORDER BY markets DESC, variety`,
+        params,
+      );
+      const varieties = varietyRows.map((row) => ({ variety: row.variety, markets: row.markets }));
+      const commodity = varietyRows[0]?.commodity ?? query.commodity;
+      const requested = query.variety?.trim();
+      const variety =
+        requested?.toLowerCase() === "all"
+          ? "all"
+          : (varieties.find((v) => v.variety.toLowerCase() === requested?.toLowerCase())?.variety ??
+            (requested ? null : (varieties[0]?.variety ?? null)));
+      if (variety === null) return { ...empty, commodity, varieties };
+
+      params.push(variety === "all" ? null : variety);
+      const { rows } = await pool.query(
+        `WITH per_market AS (
+           SELECT arrival_date, market, district, avg(modal_price) AS modal
+             FROM mandi_prices
+            WHERE ${window} AND ($${params.length}::text IS NULL OR variety = $${params.length})
+            GROUP BY arrival_date, market, district
+         )
+         SELECT arrival_date::text AS date,
+                round(percentile_cont(0.5) WITHIN GROUP (ORDER BY modal))::int AS price,
+                count(*)::int AS markets
+           FROM per_market
+          GROUP BY arrival_date
+          ORDER BY arrival_date`,
+        params,
+      );
+      return {
+        commodity,
+        variety,
+        varieties,
+        points: rows.map((row) => ({ date: row.date, price: row.price, markets: row.markets })),
       };
     },
 

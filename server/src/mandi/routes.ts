@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { MIN_POINTS, priceOutlook } from "./forecast.js";
 import type { MandiRepository } from "./types.js";
 
 const text = (max: number) =>
@@ -41,6 +42,21 @@ const bestQuery = z.object({
     .transform((value) => value || undefined),
 });
 
+const forecastQuery = z.object({
+  state: text(60),
+  district: text(80),
+  commodity: z.string().trim().min(1, "Choose a crop").max(80),
+  variety: z
+    .string()
+    .trim()
+    .max(80)
+    .optional()
+    .transform((value) => value || undefined),
+});
+
+/** Days of history the forecast looks at. */
+const FORECAST_HISTORY_DAYS = 60;
+
 export function mandiRouter(repo: MandiRepository, defaultState: string) {
   const router = Router();
 
@@ -52,6 +68,19 @@ export function mandiRouter(repo: MandiRepository, defaultState: string) {
   router.get("/trend", async (req, res) => {
     const query = trendQuery.parse(req.query);
     res.json(await repo.trend({ ...query, state: query.state ?? defaultState }));
+  });
+
+  router.get("/forecast", async (req, res) => {
+    const query = forecastQuery.parse(req.query);
+    const series = await repo.priceSeries({ ...query, state: query.state ?? defaultState, days: FORECAST_HISTORY_DAYS });
+    res.json({
+      commodity: series.commodity,
+      variety: series.variety,
+      varieties: series.varieties,
+      history: series.points,
+      minDays: MIN_POINTS,
+      outlook: priceOutlook(series.points),
+    });
   });
 
   router.get("/summary", async (req, res) => {

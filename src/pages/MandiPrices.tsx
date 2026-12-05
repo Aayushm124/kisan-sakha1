@@ -9,6 +9,7 @@ import { PriceTrendChart } from "@/components/mandi/PriceTrendChart";
 import { MandiStats } from "@/components/mandi/MandiStats";
 import { BestMandi } from "@/components/mandi/BestMandi";
 import { PriceAlerts } from "@/components/mandi/PriceAlerts";
+import { PriceOutlook } from "@/components/mandi/PriceOutlook";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useStoredState } from "@/hooks/useStoredState";
 import { DEFAULT_STATE } from "@/lib/mandiApi";
@@ -87,6 +88,10 @@ export default function MandiPrices() {
               <BestMandi state={state} district={selectedDistrict} crop={selectedCrop} />
             </div>
             <PriceAlerts state={state} district={selectedDistrict} crop={selectedCrop} />
+          </div>
+
+          <div className="mt-8">
+            <PriceOutlook state={state} crop={selectedCrop} />
           </div>
         </div>
       </section>

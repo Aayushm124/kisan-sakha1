@@ -172,6 +172,43 @@ describe.skipIf(!url)("Postgres repository", () => {
     await pool.query("DELETE FROM mandi_prices WHERE market = 'Sironj APMC'");
   });
 
+  it("builds a daily median price series for one variety", async () => {
+    const rows = [
+      // date, market, variety, modal
+      ["2026-11-28", "A", "Lokwan", 2400], ["2026-11-28", "B", "Lokwan", 2500], ["2026-11-28", "C", "Lokwan", 9000],
+      ["2026-11-29", "A", "Lokwan", 2450], ["2026-11-29", "B", "Lokwan", 2550],
+      ["2026-11-30", "B", "Lokwan", 2600],
+      ["2026-11-30", "D", "Sharbati", 4100],
+    ];
+    for (const [date, market, variety, modal] of rows) {
+      await pool.query(
+        `INSERT INTO mandi_prices (arrival_date, state, district, market, commodity, variety, grade, min_price, max_price, modal_price)
+         VALUES ($1, 'Testland', 'Dewas', $2, 'Wheat', $3, 'FAQ', $4, $4, $4)`,
+        [date, market, variety, modal],
+      );
+    }
+    const series = await repo.priceSeries({ state: "Testland", commodity: "wheat", days: 60 });
+    expect(series.commodity).toBe("Wheat");
+    expect(series.variety).toBe("Lokwan");
+    expect(series.varieties).toEqual([
+      { variety: "Lokwan", markets: 3 },
+      { variety: "Sharbati", markets: 1 },
+    ]);
+    // The median shrugs off market C's odd 9000.
+    expect(series.points).toEqual([
+      { date: "2026-11-28", price: 2500, markets: 3 },
+      { date: "2026-11-29", price: 2500, markets: 2 },
+      { date: "2026-11-30", price: 2600, markets: 1 },
+    ]);
+    const sharbati = await repo.priceSeries({ state: "Testland", commodity: "Wheat", variety: "SHARBATI", days: 60 });
+    expect(sharbati.points).toEqual([{ date: "2026-11-30", price: 4100, markets: 1 }]);
+    expect((await repo.priceSeries({ state: "Testland", commodity: "Wheat", district: "Ujjain", days: 60 })).points).toEqual([]);
+    expect((await repo.priceSeries({ state: "Testland", commodity: "Wheat", variety: "Golden", days: 60 })).variety).toBeNull();
+    // Only the window counts: 1 day back from the latest report.
+    expect((await repo.priceSeries({ state: "Testland", commodity: "Wheat", days: 1 })).points.map((p) => p.date)).toEqual(["2026-11-30"]);
+    await pool.query("DELETE FROM mandi_prices WHERE state = 'Testland'");
+  });
+
   it("keeps the states that worked when one state fails, and deletes old prices", async () => {
     await pool.query(
       `INSERT INTO mandi_prices (arrival_date, state, district, market, commodity, min_price, max_price, modal_price)

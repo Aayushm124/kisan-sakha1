@@ -75,6 +75,14 @@ jobs:
           echo "$body" | grep -q '"items":\[' || { echo "::error::marketplace API is not answering"; exit 1; }
           if echo "$body" | grep -q '"phone":"[0-9]'; then echo "::error::a phone number leaked into public browse"; exit 1; fi
 
+      - name: Price outlook is live
+        run: |
+          body=$(curl -s --max-time 90 "$API/api/mandi/forecast?commodity=Soyabean")
+          echo "forecast -> $(echo "$body" | head -c 300)"
+          echo "$body" | jq -e '(.history | type) == "array" and has("outlook") and .minDays == 10' >/dev/null \
+            || { echo "::error::price outlook endpoint is not working"; exit 1; }
+          echo "days of history: $(echo "$body" | jq '.history | length'), outlook: $(echo "$body" | jq -c '.outlook | if . then {direction, changePct, confidence, backtest} else null end')"
+
       - name: Weather reaches Open-Meteo and gives farm advice
         run: |
           body=$(curl -s --max-time 90 "$SITE/backend/weather/forecast?lat=22.72&lon=75.86")

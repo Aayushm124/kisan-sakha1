@@ -26,6 +26,7 @@ function fakeRepo(): MandiRepository {
       items: [],
       bestInDistrict: null,
     }),
+    priceSeries: vi.fn().mockResolvedValue({ commodity: null, variety: null, varieties: [], points: [] }),
   };
 }
 
