@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { nextPath } from "@/lib/authRedirect";
-import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Leaf, Tractor, ShoppingBag, ArrowLeft } from "lucide-react";
+import { Leaf, ArrowLeft } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useI18n } from "@/i18n/context";
 import { useSession } from "@/hooks/useSession";
 import { Button } from "@/components/ui/button";
 import { RoleSelection } from "@/components/auth/RoleSelection";
@@ -14,6 +15,7 @@ export default function Auth() {
   const navigate = useNavigate();
   const { user, loading: isLoading } = useSession();
   const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
+  const { t } = useI18n();
 
   // Already signed in (or just signed in): go where the visitor was heading.
   useEffect(() => {
@@ -32,18 +34,14 @@ export default function Auth() {
     <div className="min-h-screen bg-gradient-to-br from-background via-muted/30 to-background flex flex-col">
       {/* Header */}
       <header className="p-6">
-        <motion.a
-          href="/"
-          className="flex items-center gap-2 w-fit"
-          whileHover={{ scale: 1.02 }}
-        >
+        <Link to="/" className="flex items-center gap-2 w-fit">
           <div className="w-10 h-10 rounded-xl bg-gradient-hero flex items-center justify-center shadow-soft">
             <Leaf className="w-5 h-5 text-primary-foreground" />
           </div>
           <span className="font-display text-xl font-bold text-foreground">
-            Kisan <span className="text-secondary">Sakha</span>
+            {t("common.brand.first")} <span className="text-secondary">{t("common.brand.second")}</span>
           </span>
-        </motion.a>
+        </Link>
       </header>
 
       {/* Main Content */}
@@ -65,7 +63,7 @@ export default function Auth() {
                 className="mb-6 gap-2"
               >
                 <ArrowLeft className="w-4 h-4" />
-                Back to role selection
+                {t("auth.roles.back")}
               </Button>
               <AuthForm role={selectedRole} />
             </motion.div>

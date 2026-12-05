@@ -13,7 +13,9 @@ import { useSession } from "@/hooks/useSession";
 import { useToast } from "@/hooks/use-toast";
 import { alertsApi, type PriceAlert } from "@/lib/alertsApi";
 import { loginPath } from "@/lib/authRedirect";
-import { formatRupees } from "@/lib/format";
+import { formatDate, formatRupees } from "@/lib/format";
+import { useI18n, type I18n } from "@/i18n/context";
+import { useNames } from "@/i18n/names";
 
 interface PriceAlertsProps {
   state: string;
@@ -21,9 +23,13 @@ interface PriceAlertsProps {
   crop: string;
 }
 
-function describe(alert: PriceAlert) {
-  const where = alert.district ? `${alert.district}, ${alert.state}` : alert.state;
-  return `${alert.commodity} ${alert.direction} ${formatRupees(alert.targetPrice)} · ${where}`;
+function describer(t: I18n["t"], names: ReturnType<typeof useNames>) {
+  return (alert: PriceAlert) => {
+    const state = names.state(alert.state);
+    const place = alert.district ? `${alert.district}, ${state}` : state;
+    const vars = { crop: names.crop(alert.commodity), price: formatRupees(alert.targetPrice), place };
+    return alert.direction === "above" ? t("mandi.alerts.describeAbove", vars) : t("mandi.alerts.describeBelow", vars);
+  };
 }
 
 export function PriceAlerts({ state, district, crop }: PriceAlertsProps) {
@@ -31,6 +37,9 @@ export function PriceAlerts({ state, district, crop }: PriceAlertsProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: filters } = useMandiFilters(state);
+  const { t, errorText } = useI18n();
+  const names = useNames();
+  const describe = describer(t, names);
 
   const [commodity, setCommodity] = useState(crop !== "all" ? crop : "");
   const [direction, setDirection] = useState<"above" | "below">("above");
@@ -41,7 +50,8 @@ export function PriceAlerts({ state, district, crop }: PriceAlertsProps) {
 
   const alerts = useQuery({ queryKey: ["alerts", user?.id], queryFn: alertsApi.list, enabled: Boolean(user) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["alerts"] });
-  const onError = (error: Error) => toast({ title: "Couldn't save", description: error.message, variant: "destructive" });
+  const onError = (error: Error) =>
+    toast({ title: t("mandi.alerts.saveFailed"), description: errorText(error), variant: "destructive" });
 
   const create = useMutation({
     mutationFn: () =>
@@ -55,7 +65,7 @@ export function PriceAlerts({ state, district, crop }: PriceAlertsProps) {
     onSuccess: (alert) => {
       setPrice("");
       refresh();
-      toast({ title: "Alert saved", description: `We'll email you when ${describe(alert)}.` });
+      toast({ title: t("mandi.alerts.saved"), description: t("mandi.alerts.savedBody", { alert: describe(alert) }) });
     },
     onError,
   });
@@ -70,16 +80,15 @@ export function PriceAlerts({ state, district, crop }: PriceAlertsProps) {
     <section className="bg-card rounded-xl shadow-card border border-border p-4 md:p-6">
       <div className="flex items-center gap-2 mb-1">
         <BellRing className="w-5 h-5 text-primary" />
-        <h3 className="font-display text-lg font-semibold text-foreground">Price alerts</h3>
+        <h3 className="font-display text-lg font-semibold text-foreground">{t("mandi.alerts.title")}</h3>
       </div>
       <p className="text-xs text-muted-foreground mb-4">
-        Get an email when a crop crosses your price in {district === "all" ? state : `${district}, ${state}`}.
-        Checked after every daily price update.
+        {t("mandi.alerts.body", { place: district === "all" ? names.state(state) : `${district}, ${names.state(state)}` })}
       </p>
 
       {!user ? (
         <Button asChild variant="outline" className="w-full">
-          <Link to={loginPath("/mandi-prices")}>Log in to set alerts</Link>
+          <Link to={loginPath("/mandi-prices")}>{t("mandi.alerts.login")}</Link>
         </Button>
       ) : (
         <>
@@ -91,37 +100,37 @@ export function PriceAlerts({ state, district, crop }: PriceAlertsProps) {
             }}
           >
             <Select value={commodity} onValueChange={setCommodity}>
-              <SelectTrigger aria-label="Alert crop" className="bg-background">
-                <SelectValue placeholder="Choose crop" />
+              <SelectTrigger aria-label={t("mandi.alerts.cropLabel")} className="bg-background">
+                <SelectValue placeholder={t("mandi.alerts.chooseCrop")} />
               </SelectTrigger>
               <SelectContent>
                 {(filters?.commodities ?? []).map((c) => (
                   <SelectItem key={c} value={c}>
-                    {c}
+                    {names.crop(c)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <div className="grid grid-cols-2 gap-3">
               <Select value={direction} onValueChange={(v) => setDirection(v as "above" | "below")}>
-                <SelectTrigger aria-label="Condition" className="bg-background">
+                <SelectTrigger aria-label={t("mandi.alerts.condition")} className="bg-background">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="above">Goes above</SelectItem>
-                  <SelectItem value="below">Goes below</SelectItem>
+                  <SelectItem value="above">{t("mandi.alerts.above")}</SelectItem>
+                  <SelectItem value="below">{t("mandi.alerts.below")}</SelectItem>
                 </SelectContent>
               </Select>
               <div>
                 <Label htmlFor="alert-price" className="sr-only">
-                  Price in rupees per quintal
+                  {t("mandi.alerts.priceLabel")}
                 </Label>
                 <Input
                   id="alert-price"
                   type="number"
                   inputMode="numeric"
                   min={1}
-                  placeholder="₹ / quintal"
+                  placeholder={t("mandi.alerts.pricePlaceholder")}
                   value={price}
                   onChange={(event) => setPrice(event.target.value)}
                   className="bg-background"
@@ -129,14 +138,14 @@ export function PriceAlerts({ state, district, crop }: PriceAlertsProps) {
               </div>
             </div>
             <Button type="submit" className="w-full" disabled={!commodity || !(Number(price) > 0) || create.isPending}>
-              {create.isPending ? "Saving…" : "Create alert"}
+              {create.isPending ? t("mandi.alerts.saving") : t("mandi.alerts.create")}
             </Button>
           </form>
 
           <div className="mt-5">
             {alerts.isLoading && <Skeleton className="h-16 w-full" />}
             {alerts.data && alerts.data.length === 0 && (
-              <p className="text-sm text-muted-foreground">No alerts yet.</p>
+              <p className="text-sm text-muted-foreground">{t("mandi.alerts.none")}</p>
             )}
             <ul className="divide-y divide-border">
               {alerts.data?.map((alert) => (
@@ -144,19 +153,25 @@ export function PriceAlerts({ state, district, crop }: PriceAlertsProps) {
                   <div className={`flex-1 min-w-0 text-sm ${alert.active ? "text-foreground" : "text-muted-foreground"}`}>
                     <p className="truncate">{describe(alert)}</p>
                     {alert.lastNotifiedDate && (
-                      <p className="text-xs text-muted-foreground">Last emailed for prices of {alert.lastNotifiedDate}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {t("mandi.alerts.lastEmailed", { date: formatDate(alert.lastNotifiedDate) })}
+                      </p>
                     )}
                   </div>
                   <Switch
                     checked={alert.active}
                     onCheckedChange={() => toggle.mutate(alert)}
-                    aria-label={alert.active ? `Pause alert: ${describe(alert)}` : `Resume alert: ${describe(alert)}`}
+                    aria-label={
+                      alert.active
+                        ? t("mandi.alerts.pause", { alert: describe(alert) })
+                        : t("mandi.alerts.resume", { alert: describe(alert) })
+                    }
                   />
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => remove.mutate(alert)}
-                    aria-label={`Delete alert: ${describe(alert)}`}
+                    aria-label={t("mandi.alerts.delete", { alert: describe(alert) })}
                   >
                     <Trash2 className="w-4 h-4 text-muted-foreground" />
                   </Button>

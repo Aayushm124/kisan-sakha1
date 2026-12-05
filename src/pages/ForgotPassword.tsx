@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authApi } from "@/lib/apiClient";
+import { useI18n } from "@/i18n/context";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { t, errorText } = useI18n();
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -22,12 +24,7 @@ export default function ForgotPassword() {
       // The server answers the same whether or not the account exists.
       setSent(true);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "";
-      setError(
-        message === "Failed to fetch"
-          ? "Couldn't connect. Check your internet connection and try again."
-          : message || "Something went wrong. Please try again.",
-      );
+      setError(errorText(err));
     } finally {
       setSending(false);
     }
@@ -35,26 +32,25 @@ export default function ForgotPassword() {
 
   return (
     <AuthShell
-      title="Forgot your password?"
-      subtitle="Enter the email you signed up with and we'll send you a link to set a new password."
+      title={t("auth.forgot.title")}
+      subtitle={t("auth.forgot.subtitle")}
     >
       {sent ? (
         <div className="space-y-4" role="status">
           <div className="flex gap-3 rounded-lg bg-primary/5 p-4">
             <MailCheck className="w-5 h-5 text-primary shrink-0" />
             <p className="text-sm text-foreground">
-              If an account exists for <strong>{email.trim()}</strong>, a reset link is on its way. It can take a few
-              minutes; check your spam folder too. The link works once and expires in an hour.
+              {t("auth.forgot.sentStart")} <strong>{email.trim()}</strong>, {t("auth.forgot.sentEnd")}
             </p>
           </div>
           <Button variant="outline" className="w-full" onClick={() => setSent(false)}>
-            Use a different email
+            {t("auth.forgot.different")}
           </Button>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="reset-email">Email</Label>
+            <Label htmlFor="reset-email">{t("auth.form.email")}</Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
@@ -77,18 +73,18 @@ export default function ForgotPassword() {
           <Button type="submit" className="w-full" disabled={sending}>
             {sending ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Sending…
+                <Loader2 className="w-4 h-4 animate-spin" /> {t("auth.forgot.sending")}
               </>
             ) : (
-              "Send reset link"
+              t("auth.forgot.send")
             )}
           </Button>
         </form>
       )}
       <p className="text-sm text-muted-foreground text-center mt-6">
-        Remembered it?{" "}
+        {t("auth.forgot.remembered")}{" "}
         <Link to="/auth" className="text-primary underline underline-offset-4">
-          Back to log in
+          {t("auth.forgot.backToLogin")}
         </Link>
       </p>
     </AuthShell>

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { authApi } from "@/lib/apiClient";
+import { useI18n } from "@/i18n/context";
 
 const strongEnough = (value: string) => value.length >= 8 && /[A-Za-z]/.test(value) && /\d/.test(value);
 
@@ -21,44 +22,42 @@ export default function ResetPassword() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [linkDead, setLinkDead] = useState(!token);
+  const { t, errorText } = useI18n();
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!strongEnough(password)) return setError("Use at least 8 characters, with a letter and a number.");
-    if (password !== confirm) return setError("The two passwords don't match.");
+    if (!strongEnough(password)) return setError(t("auth.validation.weak"));
+    if (password !== confirm) return setError(t("auth.validation.mismatch"));
     setSaving(true);
     try {
       await authApi.resetPassword(token, password);
-      toast({ title: "Password updated", description: "You're logged in with your new password." });
+      toast({ title: t("auth.reset.doneToast"), description: t("auth.reset.doneToastBody") });
       navigate("/", { replace: true });
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Something went wrong.";
+      const message = err instanceof Error ? err.message : "";
       if (/expired|already used/i.test(message)) setLinkDead(true);
-      else setError(message === "Failed to fetch" ? "Couldn't connect. Please try again." : message);
+      else setError(errorText(err));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <AuthShell title="Set a new password" subtitle="Choose a new password for your Kisan Sakha account.">
+    <AuthShell title={t("auth.reset.title")} subtitle={t("auth.reset.subtitle")}>
       {linkDead ? (
         <div className="space-y-4" role="alert">
           <p className="text-sm text-foreground">
-            {token
-              ? "This reset link has expired or was already used."
-              : "This page needs the link from your reset email."}{" "}
-            Links work once and expire after an hour.
+            {token ? t("auth.reset.expired") : t("auth.reset.noToken")} {t("auth.reset.linkRule")}
           </p>
           <Button asChild className="w-full">
-            <Link to="/forgot-password">Send a new link</Link>
+            <Link to="/forgot-password">{t("auth.reset.newLink")}</Link>
           </Button>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="new-password">New password</Label>
+            <Label htmlFor="new-password">{t("auth.reset.newPassword")}</Label>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
@@ -76,15 +75,15 @@ export default function ResetPassword() {
                 type="button"
                 onClick={() => setShow((s) => !s)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label={show ? "Hide password" : "Show password"}
+                aria-label={show ? t("auth.form.hidePassword") : t("auth.form.showPassword")}
               >
                 {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-            <p className="text-xs text-muted-foreground">At least 8 characters, with a letter and a number.</p>
+            <p className="text-xs text-muted-foreground">{t("auth.form.passwordHint")}</p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="confirm-password">Confirm new password</Label>
+            <Label htmlFor="confirm-password">{t("auth.reset.confirm")}</Label>
             <Input
               id="confirm-password"
               type={show ? "text" : "password"}
@@ -102,10 +101,10 @@ export default function ResetPassword() {
           <Button type="submit" className="w-full" disabled={saving}>
             {saving ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Saving…
+                <Loader2 className="w-4 h-4 animate-spin" /> {t("auth.reset.saving")}
               </>
             ) : (
-              "Save new password"
+              t("auth.reset.save")
             )}
           </Button>
         </form>

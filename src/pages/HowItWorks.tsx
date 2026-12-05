@@ -4,54 +4,19 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
+import { useI18n } from "@/i18n/context";
 
 const steps = [
-  {
-    icon: Camera,
-    step: "01",
-    title: "Upload Photo",
-    description: "Take a photo of your affected crop using your phone camera. Our system accepts images in various formats and lighting conditions.",
-  },
-  {
-    icon: Cpu,
-    step: "02",
-    title: "AI Analysis",
-    description: "A vision AI model (Google Gemini) examines the photo for signs of disease, pests and nutrient deficiency, and says how confident it is.",
-  },
-  {
-    icon: FileCheck,
-    step: "03",
-    title: "Get Results",
-    description: "See the likely problem, its severity, the symptoms it spotted, and what to do now, in English or Hindi.",
-  },
-  {
-    icon: Sprout,
-    step: "04",
-    title: "Save Your Crop",
-    description: "Apply the organic or chemical options and prevention tips. Every scan is saved, so you can compare photos as the crop recovers.",
-  },
-];
+  { icon: Camera, step: "01", key: "s1" },
+  { icon: Cpu, step: "02", key: "s2" },
+  { icon: FileCheck, step: "03", key: "s3" },
+  { icon: Sprout, step: "04", key: "s4" },
+] as const;
 
-const features = [
-  {
-    title: "Any Crop, Any Problem",
-    description: "Works on photos of wheat, rice, soyabean, tomato, cotton and more: fungal, bacterial and viral diseases, pests and nutrient deficiencies.",
-  },
-  {
-    title: "Answers in Seconds",
-    description: "Most photos are analysed in 5 to 15 seconds. Photos are shrunk on your phone first, so it works on slow connections.",
-  },
-  {
-    title: "Treatment Recommendations",
-    description: "Receive both organic and chemical treatment options tailored to your specific crop and disease severity.",
-  },
-  {
-    title: "Honest About Uncertainty",
-    description: "If the photo is unclear or the AI is unsure, it says so, and points you to your Krishi Vigyan Kendra or the Kisan Call Centre.",
-  },
-];
+const features = ["f1", "f2", "f3", "f4"] as const;
 
 export default function HowItWorks() {
+  const { t } = useI18n();
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -66,13 +31,13 @@ export default function HowItWorks() {
             className="text-center max-w-3xl mx-auto"
           >
             <span className="inline-block px-4 py-2 bg-primary/10 text-primary rounded-full text-sm font-medium mb-4">
-              AI-Powered Technology
+              {t("home.how.badge")}
             </span>
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-foreground mb-6">
-              How Our AI Disease Detection Works
+              {t("home.how.title")}
             </h1>
             <p className="text-lg text-muted-foreground mb-8">
-              Take a photo, and our AI crop doctor suggests the most likely problem and practical treatments, written for farmers.
+              {t("home.how.body")}
             </p>
           </motion.div>
         </div>
@@ -89,10 +54,10 @@ export default function HowItWorks() {
             className="text-center mb-16"
           >
             <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-              Simple 4-Step Process
+              {t("home.how.stepsTitle")}
             </h2>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Get accurate crop disease diagnosis in just four simple steps
+              {t("home.how.stepsBody")}
             </p>
           </motion.div>
 
@@ -116,9 +81,9 @@ export default function HowItWorks() {
                     </span>
                   </div>
                   <h3 className="text-xl font-semibold text-foreground mb-3">
-                    {step.title}
+                    {t(`home.how.${step.key}`)}
                   </h3>
-                  <p className="text-muted-foreground">{step.description}</p>
+                  <p className="text-muted-foreground">{t(`home.how.${step.key}Body`)}</p>
                 </div>
                 {index < steps.length - 1 && (
                   <div className="hidden lg:flex absolute top-1/2 -right-4 w-8 items-center justify-center">
@@ -132,7 +97,7 @@ export default function HowItWorks() {
       </section>
 
       {/* Features Section */}
-      <section className="py-20 lg:py-32 bg-muted/30">
+      <section className="py-20 lg:py-32 bg-muted/30 overflow-x-clip">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -142,17 +107,17 @@ export default function HowItWorks() {
             className="text-center mb-16"
           >
             <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-4">
-              Key Features
+              {t("home.how.featuresTitle")}
             </h2>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Powerful capabilities designed for farmers
+              {t("home.how.featuresBody")}
             </p>
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
             {features.map((feature, index) => (
               <motion.div
-                key={feature.title}
+                key={feature}
                 initial={{ opacity: 0, x: index % 2 === 0 ? -20 : 20 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.5, delay: index * 0.1 }}
@@ -160,9 +125,9 @@ export default function HowItWorks() {
                 className="bg-card rounded-xl p-6 border border-border"
               >
                 <h3 className="text-lg font-semibold text-foreground mb-2">
-                  {feature.title}
+                  {t(`home.how.${feature}`)}
                 </h3>
-                <p className="text-muted-foreground">{feature.description}</p>
+                <p className="text-muted-foreground">{t(`home.how.${feature}Body`)}</p>
               </motion.div>
             ))}
           </div>
@@ -180,13 +145,13 @@ export default function HowItWorks() {
             className="text-center max-w-2xl mx-auto"
           >
             <h2 className="text-3xl md:text-4xl font-bold text-foreground mb-6">
-              Ready to Protect Your Crops?
+              {t("home.how.ctaTitle")}
             </h2>
             <p className="text-lg text-muted-foreground mb-8">
-              Catch crop problems early, before they spread. It is free to use.
+              {t("home.how.ctaBody")}
             </p>
             <Button asChild size="lg" className="rounded-full px-8">
-              <Link to="/disease-detection">Check Your Crop Now</Link>
+              <Link to="/disease-detection">{t("home.how.ctaButton")}</Link>
             </Button>
           </motion.div>
         </div>
