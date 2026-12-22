@@ -16,6 +16,12 @@ export const disease = section(
       deleted: "Scan deleted",
       deleteFailed: "Could not delete",
     },
+    sample: {
+      title: "See a real result first",
+      body: "Our AI checked this photo on {date}. This is its answer, saved so you can read it without an account.",
+      photo: "Photo:",
+      cropped: ", cropped.",
+    },
     upload: {
       title: "Check your crop",
       body: "Take a close, clear photo of one affected leaf or fruit in daylight.",
@@ -86,6 +92,12 @@ export const disease = section(
       placeholder: "आपकी जाँच का नतीजा यहाँ दिखेगा।",
       deleted: "जाँच हटा दी गई",
       deleteFailed: "हटा नहीं सके",
+    },
+    sample: {
+      title: "पहले एक असली नतीजा देखें",
+      body: "हमारे AI ने यह फोटो {date} को जाँची थी। यह उसी का जवाब है, जिसे आप बिना खाता बनाए पढ़ सकते हैं।",
+      photo: "फोटो:",
+      cropped: ", काटी गई फोटो।",
     },
     upload: {
       title: "अपनी फसल जाँचें",
