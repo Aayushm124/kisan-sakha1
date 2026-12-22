@@ -54,6 +54,8 @@ Authentication is built into the API; there is no third-party auth service.
 4. **AI**: Gemini (model configurable) gets the photo. Google rejects calls from some server regions (including Render Singapore), so they go through `api/gemini.ts`, a token-protected Vercel Function in Mumbai that only forwards `generateContent` requests. Each request carries a system prompt written for Indian smallholders and a **JSON Schema generated from the Zod schema**. Every reply is validated again with Zod before anyone sees it. Unclear photos, non-plant photos and low confidence are reported honestly.
 5. **Limits**: 15 scans per user per day (configurable) and 10 per IP per minute protect the free AI quota.
 
+**Without an account**, visitors see a saved sample: one real scan in English and one in Hindi, stored in `src/data/cropSample.ts`. It costs no AI quota and shows even while the API is waking up. The photo is credited on the page as its licence asks.
+
 | Endpoint (all need `Authorization: Bearer <supabase token>`) | Does |
 | --- | --- |
 | `POST /api/diagnoses` (multipart: `photo`, `cropHint?`, `language=en\|hi`) | Diagnose and save |

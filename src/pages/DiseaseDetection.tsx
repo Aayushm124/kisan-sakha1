@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UploadCard, type UploadValues } from "@/components/disease/UploadCard";
 import { DiagnosisResultCard } from "@/components/disease/DiagnosisResultCard";
+import { SampleScan } from "@/components/disease/SampleScan";
 import { ScanHistory } from "@/components/disease/ScanHistory";
+import { pickSample } from "@/data/cropSample";
 import { useSession } from "@/hooks/useSession";
 import { useToast } from "@/hooks/use-toast";
 import { loginPath } from "@/lib/authRedirect";
@@ -37,7 +39,7 @@ export default function DiseaseDetection() {
   const { user, loading: sessionLoading } = useSession();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { t, errorText } = useI18n();
+  const { t, lang, errorText } = useI18n();
   const [selected, setSelected] = useState<Diagnosis | null>(null);
   const [selectedImage, setSelectedImage] = useState<string | undefined>();
   const resultRef = useRef<HTMLDivElement>(null);
@@ -93,11 +95,14 @@ export default function DiseaseDetection() {
     };
   }, [selected]);
 
+  const sample = pickSample(lang);
   let body: React.ReactNode;
-  if (sessionLoading) {
-    body = <Skeleton className="h-96 w-full rounded-xl" />;
-  } else if (!user) {
-    body = (
+  if (!user) {
+    // The first session check can be slow while the API server wakes up. The
+    // sample ships with the page, so there is something to read straight away.
+    const login = sessionLoading ? (
+      <Skeleton className="h-64 w-full rounded-xl" />
+    ) : (
       <div className="bg-card rounded-xl shadow-card border border-border p-8 text-center max-w-lg mx-auto">
         <LogIn className="w-10 h-10 text-primary mx-auto" />
         <h2 className="font-display text-xl font-semibold mt-4">{t("disease.page.loginTitle")}</h2>
@@ -108,6 +113,16 @@ export default function DiseaseDetection() {
           <Link to={loginPath("/disease-detection")}>{t("disease.page.loginButton")}</Link>
         </Button>
       </div>
+    );
+    body = sample ? (
+      <div className="grid lg:grid-cols-5 gap-8 items-start">
+        <div className="lg:col-span-2">{login}</div>
+        <div className="lg:col-span-3">
+          <SampleScan sample={sample} />
+        </div>
+      </div>
+    ) : (
+      login
     );
   } else {
     body = (
