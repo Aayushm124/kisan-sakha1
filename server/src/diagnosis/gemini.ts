@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { diagnosisJsonSchema, diagnosisResultSchema, type DiagnosisResult, type Language } from "./schema.js";
 
 export interface DiagnoseInput {
@@ -77,6 +77,8 @@ export type GenerateJson = (args: {
   prompt: string;
   imageBase64: string;
   schema: unknown;
+  /** Fires when the model has used up its time; the call should stop. */
+  signal: AbortSignal;
 }) => Promise<string | undefined>;
 
 export function geminiGenerateJson(apiKey: string, proxy?: { url: string; token: string }): GenerateJson {
@@ -84,7 +86,7 @@ export function geminiGenerateJson(apiKey: string, proxy?: { url: string; token:
     apiKey,
     httpOptions: proxy ? { baseUrl: proxy.url, headers: { "x-proxy-token": proxy.token } } : undefined,
   });
-  return async ({ model, systemInstruction, prompt, imageBase64, schema }) => {
+  return async ({ model, systemInstruction, prompt, imageBase64, schema, signal }) => {
     const response = await ai.models.generateContent({
       model,
       contents: [
@@ -98,7 +100,10 @@ export function geminiGenerateJson(apiKey: string, proxy?: { url: string; token:
         responseMimeType: "application/json",
         responseJsonSchema: schema,
         temperature: 0.2,
-        abortSignal: AbortSignal.timeout(60_000),
+        // The default is MEDIUM, which is slow. LOW suits one photo and a fixed answer
+        // shape, and every model we use accepts it (3.8 Flash rejects MINIMAL).
+        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+        abortSignal: signal,
       },
     });
     return response.text;
@@ -109,6 +114,11 @@ function isBusy(error: unknown) {
   const status = (error as { status?: number }).status;
   const message = String((error as Error)?.message ?? "");
   return status === 429 || status === 503 || /RESOURCE_EXHAUSTED|UNAVAILABLE|overloaded/i.test(message);
+}
+
+/** The model used up its time. Its status makes isBusy treat it like an overloaded one. */
+class TooSlowError extends Error {
+  readonly status = 503;
 }
 
 /** A model that is missing for this key (404) is worth skipping, like a busy one. */
@@ -122,30 +132,59 @@ export interface DiagnoserOptions {
   /** Main model, then fallbacks with their own free-tier quota. */
   models: readonly string[];
   generate: GenerateJson;
-  /** Pause before retrying the same model after a busy answer. */
+  /** Pause before retrying the last model, when there is nothing left to fall back to. */
   retryDelayMs?: number;
+  /** How long a model may take while another one is waiting to step in. */
+  timeoutMs?: number;
+  /** How long the last model may take. Shorter than the proxy's own 55 s limit. */
+  lastTimeoutMs?: number;
+  /** How long to skip a model after it was busy, too slow or missing. */
+  cooldownMs?: number;
   log?: (message: string) => void;
 }
 
-export function createDiagnoser({ models, generate, retryDelayMs = 2000, log = console.warn }: DiagnoserOptions): Diagnoser {
+export function createDiagnoser({
+  models,
+  generate,
+  retryDelayMs = 2000,
+  timeoutMs = 20_000,
+  lastTimeoutMs = 40_000,
+  cooldownMs = 5 * 60_000,
+  log = console.warn,
+}: DiagnoserOptions): Diagnoser {
   if (!models.length) throw new Error("createDiagnoser needs at least one model");
 
-  /** Calls one model; a busy answer gets one retry after a short pause. */
-  async function callModel(model: string, input: DiagnoseInput) {
-    const request = {
-      model,
-      systemInstruction: SYSTEM_INSTRUCTION,
-      prompt: userPrompt(input),
-      imageBase64: input.imageJpeg.toString("base64"),
-      schema: diagnosisJsonSchema,
-    };
+  /** When each model that let us down may be tried again. */
+  const restingUntil = new Map<string, number>();
+
+  /** Models worth trying now. If all of them are resting, try them all anyway. */
+  function available() {
+    const ready = models.filter((model) => (restingUntil.get(model) ?? 0) <= Date.now());
+    return ready.length ? ready : models;
+  }
+
+  async function callModel(model: string, input: DiagnoseInput, limitMs: number) {
+    const started = Date.now();
+    const seconds = () => `${((Date.now() - started) / 1000).toFixed(1)}s`;
+    const signal = AbortSignal.timeout(limitMs);
     try {
-      return await generate(request);
+      const text = await generate({
+        model,
+        systemInstruction: SYSTEM_INSTRUCTION,
+        prompt: userPrompt(input),
+        imageBase64: input.imageJpeg.toString("base64"),
+        schema: diagnosisJsonSchema,
+        signal,
+      });
+      restingUntil.delete(model);
+      log(`[diagnosis] ${model} answered in ${seconds()}`);
+      return text;
     } catch (error) {
-      if (!isBusy(error)) throw error;
-      log(`[diagnosis] ${model} busy (${describeProviderError(error).message}); retrying once`);
-      await sleep(retryDelayMs);
-      return generate(request);
+      const { status, message } = describeProviderError(error);
+      log(`[diagnosis] ${model} failed after ${seconds()} (${status ?? "?"}: ${message})`);
+      // A model that ran out of time is as good as busy: the next one may be quicker.
+      if (signal.aborted) throw new TooSlowError("The AI took too long to answer");
+      throw error;
     }
   }
 
@@ -156,18 +195,28 @@ export function createDiagnoser({ models, generate, retryDelayMs = 2000, log = c
       let usedModel: string | undefined;
       let lastBusy: unknown;
 
-      for (const model of models) {
+      const queue = available();
+      for (const [index, model] of queue.entries()) {
+        const isLast = index === queue.length - 1;
         try {
-          text = await callModel(model, input);
+          try {
+            text = await callModel(model, input, isLast ? lastTimeoutMs : timeoutMs);
+          } catch (error) {
+            // Retrying a busy model only makes sense when there is no other model to ask,
+            // and one that used up its time has already kept the farmer waiting long enough.
+            if (!isLast || !isBusy(error) || error instanceof TooSlowError) throw error;
+            await sleep(retryDelayMs);
+            text = await callModel(model, input, lastTimeoutMs);
+          }
           usedModel = model;
           break;
         } catch (error) {
-          const { status, message } = describeProviderError(error);
           if (isBusy(error) || isMissingModel(error)) {
-            log(`[diagnosis] ${model} unavailable (${status ?? "?"}: ${message}); trying the next model`);
+            restingUntil.set(model, Date.now() + cooldownMs);
             lastBusy = error;
             continue;
           }
+          const { status, message } = describeProviderError(error);
           throw new DiagnosisProviderError(message, status);
         }
       }

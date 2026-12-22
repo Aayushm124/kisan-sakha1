@@ -72,14 +72,14 @@ describe("retries and fallback models", () => {
   const busy = () => Object.assign(new Error("RESOURCE_EXHAUSTED: quota exceeded for model"), { status: 429 });
   const ok = JSON.stringify(sampleResult);
 
-  it("retries a busy model once, then succeeds on it", async () => {
+  it("retries a busy model once when there is no other model", async () => {
     const generate = vi.fn().mockRejectedValueOnce(busy()).mockResolvedValueOnce(ok);
-    const diagnoser = createDiagnoser({ models: ["main", "backup"], generate, retryDelayMs: 1, log: () => {} });
-    await expect(diagnoser.diagnose(input)).resolves.toMatchObject({ model: "main" });
-    expect(generate.mock.calls.map((c) => c[0].model)).toEqual(["main", "main"]);
+    const diagnoser = createDiagnoser({ models: ["only"], generate, retryDelayMs: 1, log: () => {} });
+    await expect(diagnoser.diagnose(input)).resolves.toMatchObject({ model: "only" });
+    expect(generate).toHaveBeenCalledTimes(2);
   });
 
-  it("moves to the next model when one stays busy or does not exist", async () => {
+  it("moves straight to the next model when one is busy or does not exist", async () => {
     const generate = vi.fn(async ({ model }: { model: string }) => {
       if (model === "main") throw busy();
       if (model === "missing") throw Object.assign(new Error("models/missing is not found"), { status: 404 });
@@ -87,7 +87,7 @@ describe("retries and fallback models", () => {
     });
     const diagnoser = createDiagnoser({ models: ["main", "missing", "backup"], generate, retryDelayMs: 1, log: () => {} });
     await expect(diagnoser.diagnose(input)).resolves.toMatchObject({ model: "backup" });
-    expect(generate.mock.calls.map((c) => c[0].model)).toEqual(["main", "main", "missing", "backup"]);
+    expect(generate.mock.calls.map((c) => c[0].model)).toEqual(["main", "missing", "backup"]);
   });
 
   it("says why when every model is busy", async () => {
@@ -107,5 +107,62 @@ describe("retries and fallback models", () => {
     const diagnoser = createDiagnoser({ models: ["a", "b"], generate, log: () => {} });
     await expect(diagnoser.diagnose(input)).rejects.toThrow(DiagnosisProviderError);
     expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  /** Never answers; stops only when its time is up, like a stuck request. */
+  const stuck = (signal: AbortSignal) =>
+    new Promise<string>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+
+  it("moves on when a model takes too long", async () => {
+    const generate = vi.fn(({ model, signal }: { model: string; signal: AbortSignal }) =>
+      model === "slow" ? stuck(signal) : Promise.resolve(ok),
+    );
+    const diagnoser = createDiagnoser({ models: ["slow", "backup"], generate, timeoutMs: 20, log: () => {} });
+    await expect(diagnoser.diagnose(input)).resolves.toMatchObject({ model: "backup" });
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up without a retry when the last model takes too long", async () => {
+    const generate = vi.fn(({ signal }: { signal: AbortSignal }) => stuck(signal));
+    const diagnoser = createDiagnoser({ models: ["a"], generate, lastTimeoutMs: 20, log: () => {} });
+    await expect(diagnoser.diagnose(input)).rejects.toThrow(DiagnosisBusyError);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips a busy model on the next scans, then tries it again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      let mainIsBusy = true;
+      const generate = vi.fn(async ({ model }: { model: string }) => {
+        if (model === "main" && mainIsBusy) throw busy();
+        return ok;
+      });
+      const diagnoser = createDiagnoser({ models: ["main", "backup"], generate, cooldownMs: 60_000, log: () => {} });
+      const asked = () => generate.mock.calls.splice(0).map((call) => call[0].model);
+
+      await diagnoser.diagnose(input);
+      expect(asked()).toEqual(["main", "backup"]);
+      await diagnoser.diagnose(input);
+      expect(asked()).toEqual(["backup"]);
+
+      mainIsBusy = false;
+      vi.setSystemTime(Date.now() + 60_001);
+      await expect(diagnoser.diagnose(input)).resolves.toMatchObject({ model: "main" });
+      expect(asked()).toEqual(["main"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still tries every model when all of them were busy a moment ago", async () => {
+    let everythingIsBusy = true;
+    const generate = vi.fn(async () => {
+      if (everythingIsBusy) throw busy();
+      return ok;
+    });
+    const diagnoser = createDiagnoser({ models: ["main", "backup"], generate, retryDelayMs: 1, log: () => {} });
+    await expect(diagnoser.diagnose(input)).rejects.toThrow(DiagnosisBusyError);
+    everythingIsBusy = false;
+    await expect(diagnoser.diagnose(input)).resolves.toMatchObject({ model: "main" });
   });
 });

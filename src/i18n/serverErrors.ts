@@ -56,6 +56,7 @@ const patterns: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^You have used all (\d+) scans for today\. Please try again tomorrow\.$/, (m) => `आपने आज की सभी ${m[1]} जाँचें कर लीं। कृपया कल फिर कोशिश करें।`],
   [/^You can post up to (\d+) listings a day\. Please try again tomorrow\.$/, (m) => `आप एक दिन में ${m[1]} विज्ञापन डाल सकते हैं। कृपया कल फिर कोशिश करें।`],
   [/^You can have up to (\d+) listings for sale\. Mark some as sold first\.$/, (m) => `आपके ${m[1]} से ज़्यादा विज्ञापन बिक्री पर नहीं हो सकते। पहले कुछ को "बिक गया" करें।`],
+  [/^The AI service is busy or out of free quota right now/, () => "AI सेवा अभी व्यस्त है। कुछ मिनट बाद फिर कोशिश करें।"],
   [/^The AI service returned an error(.*)$/, (m) => `AI सेवा से गड़बड़ी आई${m[1]}`],
   [/^Request failed \((\d+)\)$/, (m) => `रिक्वेस्ट नहीं हो पाई (${m[1]})`],
 ];
